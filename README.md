@@ -1,29 +1,9 @@
-# Submission template: Pi on Claude Opus 5.5
+# Live tests with a local model
 
-A working entry for the Physical-Engineering’s Last Exam harness competition: the [Pi](https://github.com/badlogic/pi-mono) coding agent calling `google-cloud/claude-opus-5-5`.
+This branch compares [the starter](https://github.com/rjcc/ple-clearance-audit/tree/1d04b5c5b6c3aaee46f81683939be5dfc9a80082) and [the handoff candidate](https://github.com/rjcc/ple-clearance-audit/tree/6fbc6c814b29fb35fcb2d03d28562b313d42c2aa). It contains validation scripts only. Neither the validation configuration nor this branch belongs in an entry.
 
-## Use it
+The workflow uses the [official kit](https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3) and [local model protocol](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/docs/local-models.md). In disposable copies, it leaves the runtime code intact, omits the development artifacts and replaces the model setting with [Qwen3-1.7B Q8_0](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF) on [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13705). The server runs on CPU with tools enabled. The key is random, process-local and expires with the runner. No hosted model service is used.
 
-1. Click **Use this template**. Public works. Make it private if you add a `.env` with API keys or want to keep your code to yourself, and install the [PLE-submission](https://github.com/apps/ple-submission) app on it.
-2. Clone it next to the competition repository and set `name` in `submission.yaml`.
-3. From the competition repository, check the entry and run the dev set (a `google-cloud` model needs a local proxy, see `docs/models.md`):
-   ```bash
-   uv run python -m kit check ../your-repo
-   uv run python eval/run.py ../your-repo     # writes artifacts/
-   ```
-4. Commit everything, `artifacts/` included, push, and submit the commit on the competition site.
+The official checker tests startup, a real model response, file creation, MCP tool use and cancellation. Inspect each stage in the logs. The official kit marks an own-model run ineligible for direct submission even if all tests pass. This measures basic operation, not a development score or validation of Opus. The open-model copies never go to Kaggle.
 
-`artifacts/` already holds a dev-set run of Pi on Claude Opus 5.5 over all 29 dev tasks, so the template can be submitted unchanged. Once you change anything, `name` included, step 3 replaces it with your harness's run.
-
-## Files
-
-| File | Purpose |
-|---|---|
-| `submission.yaml` | The model, and the install and start commands |
-| `serve.py` | The WebSocket endpoint: hands each task to `harness.solve` |
-| `harness.py` | Runs Pi on each task. Edit `NOTE` (prompt), `THINKING`, or `UNKNOWN_MODEL` (limits for a model Pi doesn't know) |
-| `task-tools.ts` | Points Pi's `read`, `write`, `edit` and `bash` tools at the task container |
-| `taskbridge.py` | The competition protocol |
-| `package.json`, `package-lock.json` | Pi 1.1.0 and every package it uses, pinned. To upgrade, edit `package.json`, run `npm install --package-lock-only`, commit both |
-| `artifacts/` | The dev-set artifacts the portal grades, one folder per dev task |
-| `AGENTS.md` | The full rules, for a coding agent working on your entry |
+To reproduce, run the steps in [.github/workflows/live.yml](.github/workflows/live.yml) on a clean Ubuntu 24.04 machine with Docker. The two extra test files exercise the checkpoint policy, bounded readbacks and interrupted responses independently of generation. Code under Apache 2.0. Credit to Google and the PLE authors for the starter and test kit.
