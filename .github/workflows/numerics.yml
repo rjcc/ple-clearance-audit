@@ -1,0 +1,43 @@
+name: Arithmetic instruction on the same two synthetic exercises
+on:
+  push:
+    branches: [live-tests]
+    paths: [numerics.py]
+permissions: {}
+jobs:
+  real-model:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: handoff
+            rev: 4ad98d9f74724f0d9ef391aec1c89f57a8f394c1
+            model: Qwen3-1.7B
+          - label: handoff
+            rev: 4ad98d9f74724f0d9ef391aec1c89f57a8f394c1
+            model: Qwen3-4B
+    name: arithmetic prompt with ${{ matrix.model }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      MODEL: ${{ matrix.model }}
+      REV: ${{ matrix.rev }}
+    steps:
+      - name: Check out the comparison and the official kit
+        run: |
+          git clone -q --branch live-tests https://github.com/rjcc/ple-clearance-audit.git source
+          git -C source checkout --detach "$GITHUB_SHA"
+          git -C source cat-file -e "$REV^{commit}"
+          git clone -q https://github.com/google-research/ple.git ple
+          git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+          python3 -m pip install --user uv
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Run synthetic width calculation and equipment lookup
+        run: |
+          sed -e '/^git -C entry init/i python3 source/numerics.py' -e '/^result=0/,$d' source/live.sh > prepare.sh
+          grep -q '^python3 source/numerics.py
+          source prepare.sh
+          uv run python - < "$base/source/lab.py"
+ prepare.sh
+          source prepare.sh
+          uv run python - < "$base/source/lab.py"
