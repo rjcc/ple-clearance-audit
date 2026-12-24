@@ -58,6 +58,18 @@ class HandoffTest(unittest.IsolatedAsyncioTestCase):
         await self.emit("DONE")
         self.assertEqual(self.session.final_message, "DONE")
 
+    def test_named_tool_cap(self):
+        self.assertEqual(harness.referenced_tools("Read `lookup_asset` then `lookup_asset` again"),
+                         {"lookup_asset":"direct"})
+        self.assertEqual(harness.referenced_tools("skip `*` `a*` `evil/path` `file.pdf`"), {})
+        self.assertEqual(len(harness.referenced_tools(" ".join(f"`t{i}`" for i in range(30)))),12)
+
+    def test_tool_guidance_is_conditional(self):
+        task = SimpleNamespace(workdir="/app",mcp_servers=[])
+        self.assertNotIn("tool_search",harness.task_guidance(task))
+        task.mcp_servers = [{"name":"demo"}]
+        self.assertIn("tool_search",harness.task_guidance(task))
+
     def test_native_and_local_provider_selection(self):
         for key, expected, protocol in [
             ("ANTHROPIC_BASE_URL", "anthropic", "anthropic-messages"),

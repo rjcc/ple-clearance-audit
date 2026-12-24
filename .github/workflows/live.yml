@@ -10,14 +10,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - label: handoff
+            rev: c11ff8799a84732fbcfafa934b11dfd058c41015
+            model: Qwen3-1.7B
           - label: starter
             rev: 1d04b5c5b6c3aaee46f81683939be5dfc9a80082
+            model: Qwen3-4B
           - label: handoff
-            rev: 6fbc6c814b29fb35fcb2d03d28562b313d42c2aa
-    name: ${{ matrix.label }} with Qwen3-1.7B
+            rev: c11ff8799a84732fbcfafa934b11dfd058c41015
+            model: Qwen3-4B
+    name: ${{ matrix.label }} with ${{ matrix.model }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      MODEL: ${{ matrix.model }}
       REV: ${{ matrix.rev }}
     steps:
       - name: Check out the comparison and the official kit

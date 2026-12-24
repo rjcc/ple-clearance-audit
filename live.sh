@@ -2,34 +2,40 @@
 # Check the pinned model/kit in a disposable copy. Never push this copy.
 set -euo pipefail
 base=$PWD
+case "$MODEL" in
+  Qwen3-1.7B) expected=061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a ;;
+  Qwen3-4B) expected=8c2f07f26af9747e41988551106f149b03eb9b5cb6df636027b6bf6278473300 ;;
+  *) exit 2 ;;
+esac
 mkdir -p entry bin
 git -C source archive "$REV" -- . ':(exclude)artifacts' | tar -xf - -C entry
 python3 - <<'PY'
 from pathlib import Path
+import os
 p=Path("entry/submission.yaml")
 s=p.read_text()
 assert s.count("model_api: google-cloud/claude-opus-5-5")==1
 p.write_text(s.replace("model_api: google-cloud/claude-opus-5-5",
-                       "model_api: openai-compatible/Qwen3-1.7B\nmodel_base_url: https://llm.example.org/v1"))
+                       f"model_api: openai-compatible/{os.environ['MODEL']}\nmodel_base_url: https://llm.example.org/v1"))
 assert not Path("entry/artifacts").exists()
 PY
 git -C entry init -q
 git -C entry add -A
 git -C entry -c user.name="Local check" -c user.email="local-check@example.invalid" commit -qm "Temporary local model test only"
-echo "Testing source $REV with a local Qwen3-1.7B override"
+echo "Testing source $REV with a local $MODEL override"
 curl -fsSL --retry 3 --max-time 150 -o server.tgz https://github.com/ggml-org/llama.cpp/releases/download/b13705/llama-b13705-bin-ubuntu-x64.tar.gz
 echo '64bcfdbe8ceec635bfec489b96963fa1e06d05a88ef6eb2a94a60ce2348a051b  server.tgz' | sha256sum --check -
 tar xzf server.tgz -C bin
 server=$(find "$base/bin" -name llama-server -type f -print -quit)
 test -x "$server"
-curl -fsSL --retry 3 --max-time 360 -o model.gguf https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf
-echo '061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a  model.gguf' | sha256sum --check -
+curl -fsSL --retry 3 --max-time 360 -o model.gguf "https://huggingface.co/Qwen/$MODEL-GGUF/resolve/main/${MODEL}-Q8_0.gguf"
+echo "$expected  model.gguf" | sha256sum --check -
 bridge=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
 test -n "$bridge"
 MODEL_API_KEY=$(openssl rand -hex 24)
 echo "::add-mask::$MODEL_API_KEY"
 export MODEL_API_KEY
-LD_LIBRARY_PATH="$(dirname "$server")" "$server" --model "$base/model.gguf" --alias Qwen3-1.7B \
+LD_LIBRARY_PATH="$(dirname "$server")" "$server" --model "$base/model.gguf" --alias "$MODEL" \
    -ngl 0 -t 4 -c 32768 -np 1 --jinja --reasoning off --chat-template-kwargs '{"enable_thinking":false}' \
    --host "$bridge" --port 8901 --api-key "$MODEL_API_KEY" --temp 0 --seed 42 > server.log 2>&1 &
 pid=$!
