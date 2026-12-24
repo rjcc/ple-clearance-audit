@@ -1,0 +1,43 @@
+name: Reproduce the public PLE audit
+on:
+  push:
+    branches: [audit]
+permissions: {}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Read only the four public revisions
+        run: |
+          git clone -q --branch audit --single-branch "https://github.com/rjcc/ple-clearance-audit.git" study
+          cd study
+          git checkout --detach "$GITHUB_SHA"
+          git fetch origin 33679743b4abc54d675090922286c0f08a7e582c ee60b8687c148e56d3af97ee87cc2cb663543ee3
+          git worktree add --detach ../entry 1d04b5c5b6c3aaee46f81683939be5dfc9a80082
+          git worktree add --detach ../checks 33679743b4abc54d675090922286c0f08a7e582c
+          git worktree add --detach ../timing ee60b8687c148e56d3af97ee87cc2cb663543ee3
+          git clone -q https://github.com/google-research/ple.git ../ple
+          git -C ../ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+      - name: Reproduce score summaries and offline ablations
+        run: |
+          python3 study/audit.py entry
+          (cd checks && python3 -B -m unittest -v test_verify)
+          node timing/test-earlysave.mjs entry/artifacts
+      - name: Run the official artifact check
+        working-directory: ple
+        run: |
+          python3 -m pip install --user uv
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run python -m kit artifacts ../entry
+      - name: Check the build and report missing local model configuration
+        working-directory: ple
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          if ! uv run python -m kit check ../entry > ../validation.txt 2>&1; then
+            cat ../validation.txt
+            grep -q 'MODEL_PROXY_' ../validation.txt || exit 1
+            echo "::warning::Live smoke test pending. This public offline job has no local model proxy."
+          else
+            cat ../validation.txt
+          fi

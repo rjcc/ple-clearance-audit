@@ -1,0 +1,7 @@
+pi_model,dev_reward,usd_per_task,approximate_cost,minutes
+Gemini 3.8 Flash,0.270,2.24,no,45
+Gemini 4 Hydrogen,0.502,3.82,no,42
+Gemini 4 Argon,0.471,5.29,no,70
+Gemini 4 Neon,0.563,8.78,yes,52
+Claude Opus 5.5,0.474,13.29,no,71
+Gemini 4 Carbon,0.449,13.48,no,124
