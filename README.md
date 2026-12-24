@@ -21,3 +21,9 @@ The test gives both versions a checkpoint. It measures retention conditional on 
 ## Guarded writes and deadlines
 
 The [tool discovery comparison](https://github.com/rjcc/ple-clearance-audit/actions/runs/51671287652) still showed a tool identifier copied as a value with the smaller model. The next revision challenges a direct write of a bare, unambiguous MCP name once, leaving the choice to the model. No task names or file paths are built into the check. It also preserves final answers ahead of checkpoints, handles interrupted relay responses and caps shell execution by remaining time. Run the two open-model checks on this combined change. Look at individual stage results, since an MCP warning does not make the official checker exit nonzero.
+
+## Independent engineering examples
+
+[lab.py](lab.py) uses the pinned kit for isolated workspaces and transport. It supplies its own exercises and checks, separate from the unmodified kit run. Both Pi versions get the same two requests per model. The first requires subtracting two liner thicknesses. The second requires retrieving a motor rating among three similar identifiers from an invented register. The server logs whether the tool was called. Each exercise requires a completed session, the exact integer in the specified file after trimming surrounding whitespace and a final reply of “done”. The voltage exercise also requires a recorded tool invocation. The tests report each component even on failure. These small, single-run examples do not estimate a PLE score.
+
+The workflow uses a new runner per model and harness, with no HF login, gated tasks, training, judging API or uploaded output artifacts. The transport and local server stub are adapted from Google Research's [kit.check](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/kit/check.py) under Apache 2.0.
