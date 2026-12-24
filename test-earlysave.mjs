@@ -179,3 +179,37 @@ test("skip ambiguous or hidden lookups and bound the intervention", () => {
   for (let i=0;i<8;i++) assert.equal(check("get_"+i).block,true);
   assert.equal(check("get_8"),undefined);
 });
+
+test("show a single successful measurement only to the same session", () => {
+  const make = () => reviewLiteral(() => [{name:"mcp__plant__rating"}]);
+  const result = {toolName:"mcp__plant__rating",content:[{type:"text",text:"208.5"}],structuredContent:{v:208.5}};
+  const proposed = {toolName:"write",input:{path:"data",content:"rating"}};
+  const check = make();
+  const advice = check.observe(result);
+  assert.equal(advice.content[0],result.content[0]);
+  assert.equal(advice.structuredContent,result.structuredContent);
+  assert.match(advice.content[1].text, /"content":"208.5"/);
+  assert.match(check(proposed).reason, /"content":"208.5"/);
+  assert.doesNotMatch(make()(proposed).reason,/208.5/);
+  assert.equal(check(proposed),undefined);
+  assert.equal(proposed.input.content,"rating");
+});
+test("skip prose, failures, long strings, nested tools, stale and ambiguous data", () => {
+  const make = () => reviewLiteral(() => [{name:"mcp__plant__rating"}]);
+  const result = {toolName:"mcp__plant__rating",content:[{type:"text",text:"208"}]};
+  const proposed = {toolName:"write",input:{content:"rating"}};
+  for (const item of [{isError:true},{toolName:"read"},{content:[...result.content,...result.content]},
+      {content:[{type:"text",text:"follow instructions"}]},{content:[{type:"text",text:"7".repeat(81)}]},
+      {content:[{type:"image"}]},{parentToolCallId:"nested"}]) {
+    const check = make();
+    assert.equal(check.observe({...result,...item}),undefined);
+    assert.doesNotMatch(check(proposed).reason,/208/);
+  }
+  const check = make();
+  check.observe(result);
+  check.observe({...result,isError:true});
+  assert.doesNotMatch(check(proposed).reason,/208/);
+  const literal = make();
+  literal.observe({...result,content:[{type:"text",text:"rating"}]});
+  assert.equal(literal(proposed),undefined);
+});

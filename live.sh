@@ -64,6 +64,7 @@ if mp.exists():
     out=json.loads(mp.read_text())
     print("Relay request counts:",out.get("kinds"))
     log=str(out.get("log",[]))
+    print("Top-level steps:",len(out.get("steps",[])))
     print("Named actions:",re.findall(r"pi: ([a-zA-Z0-9_]+) [{]",log)[:30])
     print("Model usage:",out.get("usage"))
 for s in report["stages"]:
