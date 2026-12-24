@@ -35,9 +35,6 @@ jobs:
       - name: Run synthetic width calculation and equipment lookup
         run: |
           sed -e '/^git -C entry init/i python3 source/numerics.py' -e '/^result=0/,$d' source/live.sh > prepare.sh
-          grep -q '^python3 source/numerics.py
-          source prepare.sh
-          uv run python - < "$base/source/lab.py"
- prepare.sh
+          grep -Fqx 'python3 source/numerics.py' prepare.sh
           source prepare.sh
           uv run python - < "$base/source/lab.py"

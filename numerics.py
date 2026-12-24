@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""One-sentence prompt ablation on an isolated copy of the Guard revision."""
+"""Single-sentence prompt ablation on an isolated copy of the Guard revision."""
 from pathlib import Path
 
 p = Path("entry/harness.py")
