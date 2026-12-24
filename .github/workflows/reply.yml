@@ -1,0 +1,47 @@
+name: Check Pi reply guidance using local models
+on:
+  push:
+    branches: [live-tests]
+    paths: [.github/workflows/reply.yml]
+permissions: {}
+jobs:
+  real-model:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: reply
+            rev: 318f88914d4821a3ecf17f3881f3cd62e5c3f6da
+            model: Qwen3-1.7B
+          - label: reply
+            rev: 318f88914d4821a3ecf17f3881f3cd62e5c3f6da
+            model: Qwen3-4B
+    name: ${{ matrix.label }} with ${{ matrix.model }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      MODEL: ${{ matrix.model }}
+      REV: ${{ matrix.rev }}
+    steps:
+      - name: Check out the comparison and the official kit
+        run: |
+          git clone -q --branch live-tests https://github.com/rjcc/ple-clearance-audit.git source
+          git -C source checkout --detach "$GITHUB_SHA"
+          git -C source cat-file -e "$REV^{commit}"
+          git clone -q https://github.com/google-research/ple.git ple
+          git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+          python3 -m pip install --user uv
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Unit tests for the reply implementation
+        if: matrix.label == 'reply'
+        run: |
+          mkdir cases
+          git -C source archive "$REV" | tar -xf - -C cases
+          cp source/test_reply.py cases/test_handoff.py
+          cp source/test-earlysave.mjs source/test-sum-products.mjs cases/
+          cd cases
+          python3 -B -m unittest -v test_handoff
+          node test-earlysave.mjs
+          node test-sum-products.mjs
+      - name: Run official kit check with a real CPU model in local mode
+        run: bash source/live.sh
