@@ -1,6 +1,10 @@
-# Pi with explicit reply instructions
+# Pi with checkable decimal estimates
 
-This experimental branch changes the final response guidance in [the calculator candidate](https://github.com/rjcc/ple-clearance-audit/tree/f340fc022708f7c5d0a3eb9ede1e7043027afedd). Its earlier instructions asked for a summary even when the task prescribed an exact response. The revised instructions make the summary conditional, ask the agent to wait for tool results and discourage repeated writes. If verification fails, the agent should report the problem.
+This experimental revision builds on the [conditional reply version](https://github.com/rjcc/ple-clearance-audit/tree/318f88914d4821a3ecf17f3881f3cd62e5c3f6da). Its `sum_products` tool returns the exact signed products, their subtotal, the unrounded result after applying the multiplier and the rounded total as a JSON object. The inputs and the final half-up rounding rule are unchanged. A reviewer can inspect the arithmetic without calling the calculator for each intermediate step. The tool does not decide which rows belong, compare with expected answers or write the model's reply.
+
+## Inherited reply guidance
+
+The previous experiment changed the final response guidance in [the calculator candidate](https://github.com/rjcc/ple-clearance-audit/tree/f340fc022708f7c5d0a3eb9ede1e7043027afedd). Its earlier instructions asked for a summary even when the task prescribed an exact response. The revised instructions make the summary conditional, ask the agent to wait for tool results and discourage repeated writes. If verification fails, the agent should report the problem.
 
 The harness never fabricates a completion string or repairs a model response to pass the test. This branch needs its own PLE evaluation before use. The submitted starter stays separate.
 

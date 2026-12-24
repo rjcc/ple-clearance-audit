@@ -29,7 +29,7 @@ import http from 'node:http';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import { reviewLiteral, checkpoint, guardedWrites, commandWindow, watchRelayResponse } from './earlysave.mjs';
-import { sumProductsTool } from './sum-products.mjs';
+import { receiptTool } from './sum-products.mjs';
 
 const RELAY = process.env.TASK_RELAY_URL ?? "";
 const WORKDIR = process.env.TASK_WORKDIR ?? "/";
@@ -173,8 +173,8 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 	// tslint:disable-next-line:no-any
 	const register = (tool: any) => pi.registerTool(inTask(tool, WORKDIR));
 
-	// Experimental exact decimal arithmetic. Runs locally without using the relay.
-	register(sumProductsTool);
+	// Experimental exact decimal arithmetic with a receipt. No relay access.
+	register(receiptTool);
 
 	register(
 		createReadToolDefinition(WORKDIR, {
