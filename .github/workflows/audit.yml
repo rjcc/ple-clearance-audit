@@ -30,7 +30,12 @@ jobs:
           python3 -m pip install --user uv
           export PATH="$HOME/.local/bin:$PATH"
           uv run python -m kit artifacts ../entry
-      - name: Check the build and report missing local model configuration
+      - name: Build the submitted harness in the official Docker environment
+        working-directory: ple
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run python -m kit build ../entry
+      - name: Check live model availability and report configuration limits
         working-directory: ple
         run: |
           export PATH="$HOME/.local/bin:$PATH"
