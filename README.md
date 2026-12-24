@@ -34,3 +34,17 @@ The reader groups doors with the same world Y and Z extents and inspects the inn
 This tests a static geometrical interpretation. No inference is made about door motion, the hidden grading checks or a change in model reward.
 
 The reader separately brackets each hall’s nominal cross-aisle centerline between the nearest equipment extents in every row and between containment roof edges in every roof strip. It includes racks and in-row cooling units and omits perimeter cooling units. Each measurement uses that class of geometry alone, at its own elevation and transverse location.
+
+## How much can one extra attempt buy?
+
+Run `python retries.py ../entry` with Python 3.12. This reads the public [Hugging Face team’s results](https://github.com/NielsRogge/harbor-hf-jobs/blob/20ac2ffd2d1b90e51ede54630d1c822440e68c1b/docs/HANDOFF.md#L638-L1148) at a fixed revision. See their [protocol and limitations](https://github.com/NielsRogge/harbor-hf-jobs/blob/20ac2ffd2d1b90e51ede54630d1c822440e68c1b/docs/ple-results.md). An optional second argument supplies the same Markdown file from disk. Its Git file ID is checked. No private traces, task content, credentials or judge calls are needed.
+
+The primary cohort includes the six complete per-task tables explicitly marked terminus-2, 150 turns, dataset 9ca4de8. Each of 29 task IDs must match the submitted manifest. These are third-party results. The harness has no image input. The supplied Pi run is from a different setup. Do not combine their scores. The secondary Kimi/Codex table tests whether a ranking transfers to one different setup. The provider changes too.
+
+For each model, exclude all of its family (Kimi, Hy4, GLM or Inkling). Rank the same tasks using either the smallest mean or the largest average within-model reward range on the remaining models. Break ties alphabetically. Do this before examining the held-out rewards. A uniform subset gives each task inclusion probability k/29. Generalization here is to other models on known tasks. This does not supply a routing rule for unseen tasks.
+
+For a particular task with three reported rewards a ≤ b ≤ c, a uniformly chosen pair has maxima b, c and c. If a perfect reviewer always keeps the better output, the mean gain over one random attempt is (c − a)/3. At constant pairwise accuracy p the gain scales by 2p − 1. The program verifies the identity by enumeration. It averages task gains over all tasks and then weights the six models equally. Figures use the published rounded values. Task counts measure attempts, not dollars or wall time. No real selector was fitted or scored.
+
+## Server startup
+
+After the official build, the workflow launches the installed `serve.py` inside its Docker image without external networking. A loopback client opens three WebSocket connections and checks the documented no-task error. This probes startup and protocol handling only. Live model execution, file relay and successful task completion still require the official check with a configured proxy.

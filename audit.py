@@ -56,7 +56,7 @@ for label,x0,x1,doors in [
     ("B",b["CA_WEST"],b["CA_EAST"],b["DOORS_X"])]:
     left=max(r for l,r in doors if l==x0)
     right=min(l for l,r in doors if r==x1)
-    print(label,"row spacing",x1-x0,"door faces",left,right,"clear",right-left)
+    print(label,"nominal aisle",x1-x0,"door faces",left,right,"clear",right-left)
     assert x1-x0==1200 and right-left==1080
 print("Hypothetical overhead margin, mm",D("3024.6")-460-2600)
 # Sensitivity of the estimate, using transcribed items in the agent's memo.

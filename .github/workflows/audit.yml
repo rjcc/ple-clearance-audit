@@ -24,6 +24,8 @@ jobs:
           python3 study/audit.py entry
           (cd checks && python3 -B -m unittest -v test_verify)
           node timing/test-earlysave.mjs entry/artifacts
+      - name: Compare retry budgets using published HF rewards
+        run: python3 study/retries.py entry
       - name: Reopen both IFC exports and test the measured door faces
         run: |
           bash study/mesh.sh entry checks
@@ -37,7 +39,14 @@ jobs:
         working-directory: ple
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          uv run python -m kit build ../entry
+          set -o pipefail
+          uv run python -m kit build ../entry 2>&1 | tee ../build.txt
+      - name: Test the installed server offline without starting a model task
+        run: |
+          image=$(grep -Eo 'plebench-serve:[a-f0-9]{16}' build.txt | tail -n 1)
+          test -n "$image"
+          timeout 145s docker run --rm -i --network none --read-only --tmpfs /tmp:rw,nosuid,size=32m \
+            -e PYTHONDONTWRITEBYTECODE=1 "$image" /opt/harness/venv/bin/python - < study/protocol.py
       - name: Check live model availability and report configuration limits
         working-directory: ple
         run: |
