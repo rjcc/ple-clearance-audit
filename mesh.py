@@ -38,6 +38,28 @@ def passes(a,b,required):
         return False
     return True
 
+
+def cross_checks(model,settings,label):
+    import re
+    # Bracket the nominal cross-aisle midline independently at each row.
+    mid = {"Hall-A":10800, "Hall-B":12000}[label]
+    rows, roofs = defaultdict(list), defaultdict(list)
+    for entity in model.by_type("IfcFurniture") + model.by_type("IfcUnitaryEquipment"):
+        match = re.fullmatch(r"(?:RACK|CRAH)-([A-F])\d+",entity.Name or "")
+        if match:
+            rows[match[1]].append(bounds(model,entity,settings))
+    for entity in model.by_type("IfcCovering") + model.by_type("IfcBuildingElementProxy"):
+        if (entity.ObjectType or "").replace(" ","")=="ContainmentRoof":
+            b=bounds(model,entity,settings)
+            roofs[(b[1],b[4])].append(b)
+    def width(parts):
+        assert not any(p[0] < mid < p[3] for p in parts)
+        return min(p[0] for p in parts if p[0]>=mid) - max(p[3] for p in parts if p[3]<=mid)
+    assert (len(rows),len(roofs))=={"Hall-A":(6,2),"Hall-B":(4,1)}[label]
+    print(label, "equipment counts",sum(map(len, rows.values())), "gaps",
+          {key:width(rows[key]) for key in sorted(rows)})
+    print(label, "roof gaps",{key:width(roofs[key]) for key in sorted(roofs)})
+
 def inspect(path):
     model = ifcopenshell.open(str(path))
     assert model.schema == "IFC4"
@@ -68,6 +90,7 @@ def inspect(path):
             moved[3]+=delta
             assert passes(a,moved,1200) == expect
         assert np.isclose(width,1080) and flags == [True,True,False,False]
+    cross_checks(model,settings,path.stem)
     return len(groups)
 
 if __name__ == "__main__":

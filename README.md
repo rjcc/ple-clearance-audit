@@ -32,3 +32,5 @@ From this branch with the two worktrees above, run `bash mesh.sh ../entry ../che
 The reader groups doors with the same world Y and Z extents and inspects the inner two of each row of four. It requires all eight box corners and confirms mesh volume against the bounding box before using the experimental branch's gap function. It tests contact, the measured boundary, a one-millimetre change and the nominal design requirement. The translation controls use copies of the measured coordinates. They leave all files unchanged.
 
 This tests a static geometrical interpretation. No inference is made about door motion, the hidden grading checks or a change in model reward.
+
+The reader separately brackets each hall’s nominal cross-aisle centerline between the nearest equipment extents in every row and between containment roof edges in every roof strip. It includes racks and in-row cooling units and omits perimeter cooling units. Each measurement uses that class of geometry alone, at its own elevation and transverse location.
