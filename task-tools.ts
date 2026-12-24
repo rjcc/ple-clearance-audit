@@ -28,6 +28,7 @@ import {readFile} from 'node:fs/promises';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import { checkpoint, guardedWrites } from './earlysave.mjs';
 
 const RELAY = process.env.TASK_RELAY_URL ?? "";
 const WORKDIR = process.env.TASK_WORKDIR ?? "/";
@@ -51,7 +52,7 @@ interface RelayResponse {
 	exit_code: number;
 }
 
-function relay(route: string, body: object): Promise<RelayResponse> {
+function relay(route: string, body: object, timeoutMs?: number): Promise<RelayResponse> {
 	const url = new URL(`${RELAY}/${route}`);
 	const data = Buffer.from(JSON.stringify(body));
 	return new Promise((resolve, reject) => {
@@ -78,6 +79,10 @@ function relay(route: string, body: object): Promise<RelayResponse> {
 				});
 			},
 		);
+		if (timeoutMs) {
+			const timer = setTimeout(() => req.destroy(new Error("readback timeout")), timeoutMs);
+			req.once("close", () => clearTimeout(timer));
+		}
 		req.on("error", reject);
 		req.end(data);
 	});
@@ -141,6 +146,13 @@ export function isLocalTemp(p: string, tmp: string): boolean {
  */
 // tslint:disable-next-line:no-default-export
 export default function registerTaskTools(pi: ExtensionAPI) {
+	// One timer and counter per Pi session. Do not poll or start extra model turns.
+	const remind = checkpoint(process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+	const writes = guardedWrites(relay, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+	pi.on("tool_result", (event) => {
+		writes.observe(event);
+		return remind(event);
+	});
 	// pi saves a long command's output to a local temp file and points the model at it; reads of that file stay local.
 	const isLocal = (p: string) => isLocalTemp(p, tmpdir());
 
@@ -150,9 +162,7 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 		if (r.truncated) throw new Error(`${p} is ${r.size} bytes, over the 10 MB a read returns; use bash on it`);
 		return Buffer.from(r.content_b64 ?? "", "base64");
 	};
-	const writeOp = async (p: string, content: string) => {
-		await relay("write_file", { path: p, content_b64: Buffer.from(content).toString("base64") });
-	};
+	const writeOp = writes.write;
 	// No separate access check: readOp and writeOp report a missing or unwritable file, one round trip fewer.
 	const access = async () => {};
 	// tslint:disable-next-line:no-any

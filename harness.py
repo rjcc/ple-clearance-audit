@@ -19,8 +19,8 @@ task's files live in the task container. `task-tools.ts` replaces Pi's built-in
 `read`, `write`, `edit`, and `bash` tools with versions that operate on the task
 container through `taskbridge.Relay`, and the task's MCP servers are proxied
 through the same relay. Pi's agent loop handles model calls, tool execution,
-retries, and conversation compaction, returning its last response as the final
-message.
+retries, and conversation compaction. On interruption preserve the most
+recent completed answer or explicit progress checkpoint.
 
 The model is configured from the environment variables set by the evaluator in
 `models.json` for each task. Claude and Gemini models use their native APIs
@@ -39,6 +39,7 @@ import pathlib
 import shutil
 import subprocess
 import tempfile
+import time
 from typing import Any
 
 import taskbridge
@@ -171,6 +172,31 @@ class Run:
 
   def __init__(self, session: taskbridge.Session, model: str):
     self.session, self.model, self.replies = session, model, 0
+    self.has_handoff = False
+
+  def save_handoff(self, message: dict[str, Any]) -> None:
+    """Save ordinary answers verbatim, and identify incomplete work on cancel."""
+    reason = message.get("stopReason")
+    if reason in ("aborted", "error"):
+      return
+    parts = [p for p in message.get("content") or [] if isinstance(p, dict)]
+    text = "\n".join(
+        p["text"] for p in parts
+        if p.get("type") == "text" and isinstance(p.get("text"), str)
+    ).strip()
+    if not text:
+      return
+    has_call = any(p.get("type") == "toolCall" for p in parts)
+    if reason in (None, "stop", "end_turn") and not has_call:
+      self.session.final_message = text
+      self.has_handoff = True
+    elif text.startswith("[CHECKPOINT]") and reason not in ("length", "max_tokens"):
+      report = text.removeprefix("[CHECKPOINT]").strip()
+      if report:
+        self.session.final_message = "Last checkpoint before interruption:\n" + report
+        self.has_handoff = True
+    elif not self.has_handoff:
+      self.session.final_message = "Incomplete work, last progress message:\n" + text
 
   async def on_event(self, event: dict[str, Any]) -> None:
     """Processes a parsed JSON event from Pi, updating final message and usage.
@@ -181,13 +207,7 @@ class Run:
     kind, message = event.get("type"), event.get("message") or {}
     if kind == "message_end" and message.get("role") == "assistant":
       self.replies += 1
-      text = "\n".join(
-          b.get("text", "")
-          for b in message.get("content") or []
-          if b.get("type") == "text"
-      )
-      if text.strip():
-        self.session.final_message = text.strip()
+      self.save_handoff(message)
       if message.get("stopReason") == "error":
         await self.session.log(
             f"pi: model error: {message.get('errorMessage')}"
@@ -285,6 +305,11 @@ async def solve(session: taskbridge.Session) -> str:
           NOTE.format(workdir=session.workdir),
       ]
       run = Run(session, model)
+      # Share the process's useful window, excluding taskbridge's shutdown reserve.
+      window = taskbridge.time_share(session.time_left(), STOP_BEFORE_SEC)
+      if window is not None:
+        env["PLE_WINDOW_MS"] = str(int(window * 1000))
+        env["PLE_START_MS"] = str(time.time_ns() // 1_000_000)
       done = await taskbridge.run_process(
           argv,
           session,

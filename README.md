@@ -1,29 +1,9 @@
-# Submission template: Pi on Claude Opus 5.5
+# Pi with interruption recovery and file readback
 
-A working entry for the Physical-Engineering’s Last Exam harness competition: the [Pi](https://github.com/badlogic/pi-mono) coding agent calling `google-cloud/claude-opus-5-5`.
+Experimental implementation for [The Missing 120 mm](https://www.kaggle.com/competitions/physical-engineerings-last-exam/writeups/the-missing-120-mm). Based on [Google's official Pi starter](https://github.com/physical-engineerings-last-exam/submission-template) and retained under Apache 2.0. The [active reference](https://github.com/rjcc/ple-clearance-audit/tree/1d04b5c5b6c3aaee46f81683939be5dfc9a80082) stays separate.
 
-## Use it
+- Preserve a completed answer or an explicit checkpoint when a later turn only starts a tool call, ends in an error or runs out of tokens. Accept a newer completed answer.
+- Prompt for a supported first version after 12 top-level results or a third of the usable time. Request closeout at 85%. The hook only attaches text to tool results.
+- Check acknowledged byte counts for writes through the Pi file tools. Sample at most eight small writes in longer sessions for independent readback. A read timeout skips verification. The hook never repeats a write. Bash and MCP output are outside this check.
 
-1. Click **Use this template**. Public works. Make it private if you add a `.env` with API keys or want to keep your code to yourself, and install the [PLE-submission](https://github.com/apps/ple-submission) app on it.
-2. Clone it next to the competition repository and set `name` in `submission.yaml`.
-3. From the competition repository, check the entry and run the dev set (a `google-cloud` model needs a local proxy, see `docs/models.md`):
-   ```bash
-   uv run python -m kit check ../your-repo
-   uv run python eval/run.py ../your-repo     # writes artifacts/
-   ```
-4. Commit everything, `artifacts/` included, push, and submit the commit on the competition site.
-
-`artifacts/` already holds a dev-set run of Pi on Claude Opus 5.5 over all 29 dev tasks, so the template can be submitted unchanged. Once you change anything, `name` included, step 3 replaces it with your harness's run.
-
-## Files
-
-| File | Purpose |
-|---|---|
-| `submission.yaml` | The model, and the install and start commands |
-| `serve.py` | The WebSocket endpoint: hands each task to `harness.solve` |
-| `harness.py` | Runs Pi on each task. Edit `NOTE` (prompt), `THINKING`, or `UNKNOWN_MODEL` (limits for a model Pi doesn't know) |
-| `task-tools.ts` | Points Pi's `read`, `write`, `edit` and `bash` tools at the task container |
-| `taskbridge.py` | The competition protocol |
-| `package.json`, `package-lock.json` | Pi 1.1.0 and every package it uses, pinned. To upgrade, edit `package.json`, run `npm install --package-lock-only`, commit both |
-| `artifacts/` | The dev-set artifacts the portal grades, one folder per dev task |
-| `AGENTS.md` | The full rules, for a coding agent working on your entry |
+The provider selection, Pi version and declared model match the starter. This branch contains no reused development artifacts. It needs fresh development runs and validation before it can be entered. The [local smoke workflow](https://github.com/rjcc/ple-clearance-audit/tree/live-tests) tests an open model in a disposable copy. It cannot establish the sponsored model's performance.
