@@ -44,7 +44,7 @@ class Lab(check.Checker):
                 trial = await rl.run(ws, prompt)
                 if trial.infra:
                     raise RuntimeError("Synthetic test infrastructure error")
-                code, value, _ = await rl.executor.exec("cat /app/" + path, cwd="/app", timeout_sec=15)
+                code, value = await rl.executor.exec("cat /app/" + path, cwd="/app", timeout_sec=15)
                 exact = code == 0 and value.strip() == expected
                 tools = re.findall(r"pi: ([a-zA-Z0-9_]+) [{]", str(trial.log))
                 reply = trial.final_message.strip() == "done"
