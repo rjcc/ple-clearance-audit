@@ -7,17 +7,36 @@ export function checkpoint(startMs, windowMs, clock = Date.now) {
   return event => {
     if (stage === 2 || event.parentToolCallId || !Array.isArray(event.content)) return;
     count++;
-    const used = timed ? Math.max(0, clock() - start) / budget : 0;
+    const elapsed = timed ? Math.max(0, clock() - start) : 0;
+    const used = timed ? elapsed / budget : 0;
     const closing = used >= 0.85;
     if (!closing && (stage || (count < 12 && used < 1 / 3))) return;
     stage = closing ? 2 : 1;
     const advice = closing
-      ? "Finish now. Keep the last usable version, verify its destination and state any gaps."
+      ? "Finish now. Keep the last usable version and verify its destination. If the task specifies a final reply, use it exactly. Otherwise state any gaps."
       : "Save a complete supported first version if feasible. Stage locally until release conditions hold. Reopen key outputs. Check units, thresholds and source references. If continuing, start your next tool-call message with [CHECKPOINT] and briefly state verified results, saved paths and gaps. Keep the final answer in the requested format.";
-    const left = timed ? " ~" + Math.max(0, Math.floor(budget * (1 - used) / 1000)) + "s left." : "";
+    const left = timed ? " ~" + Math.max(0, Math.floor((budget - elapsed) / 1000)) + "s left." : "";
     const note = {type: "text", text: "[Harness checkpoint." + left + "] " + advice};
     return {content: [...event.content, note], structuredContent: event.structuredContent};
   };
+}
+
+// The relay cannot cancel an already-dispatched command. Reserve up to 30s
+// for a final answer within the agent window, separate from shutdown time.
+export function commandWindow(limit, startMs, windowMs, clock = Date.now) {
+  const start = Number(startMs), budget = Number(windowMs);
+  if (!Number.isFinite(start) || !Number.isFinite(budget) || budget < 0) return limit;
+  const left = budget - Math.max(0, clock() - start);
+  if (left < 1000) throw new Error("No time for a command. Return the best available answer now.");
+  const reserve = Math.min(30000, left / 5);
+  return Math.min(limit, Math.max(1, Math.floor((left - reserve) / 1000)));
+}
+
+// A partial HTTP response can end without an 'end' event. Both stream
+// failures must settle the caller, even if the request has already closed.
+export function watchRelayResponse(response, reject) {
+  response.once("error", reject);
+  response.once("aborted", () => reject(new Error("relay response interrupted")));
 }
 
 // Verify the size the task relay reports for each direct write. On longer
@@ -52,5 +71,31 @@ export function guardedWrites(relay, startMs, windowMs, clock = Date.now) {
         throw new Error("Write acknowledged but readback differs. Inspect the current file before changing it.");
       }
     }
+  };
+}
+
+// A dependent write can be generated alongside the lookup, before its result
+// exists. Flag a bare MCP tool identifier once per session and identifier.
+// Never substitute data, call a tool, replay a write or cache a tool response.
+export function reviewLiteral(getTools) {
+  const warned = new Set();
+  return event => {
+    if (event.parentToolCallId || event.toolName !== "write") return;
+    const raw = event.input?.content;
+    if (typeof raw !== "string" || raw.length > 256 || warned.size >= 8) return;
+    const value = raw.trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(value) || warned.has(value)) return;
+    const matches = getTools().filter(({name, exposure}) =>
+      exposure !== "hidden" && name.startsWith("mcp__") &&
+      (name === value || name.split("__").slice(2).join("__") === value));
+    if (matches.length !== 1) return;
+    warned.add(value);
+    return {
+      block: true,
+      reason: "Nothing was written. This content is the name of " + matches[0].name +
+        ". If the task asks for its result, use the returned data from a successful call. " +
+        "If you already called it, use the result above. Otherwise call it alone first. " +
+        "Repeat the literal write only if the name itself is required."
+    };
   };
 }

@@ -6,5 +6,8 @@ Experimental implementation for [The Missing 120 mm](https://www.kaggle.com/comp
 - Preserve a completed answer or an explicit checkpoint when a later turn only starts a tool call, ends in an error or runs out of tokens. Accept a newer completed answer.
 - Prompt for a supported first version after 12 top-level results or a third of the usable time. Request closeout at 85%. The hook only attaches text to tool results.
 - Check acknowledged byte counts for writes through the Pi file tools. Sample at most eight small writes in longer sessions for independent readback. A read timeout skips verification. The hook never repeats a write. Bash and MCP output are outside this check.
+- When a direct write consists solely of an unambiguous MCP tool identifier, pause once per identifier (up to eight per session) to check for a premature write. The model can still deliberately write the name. The guard never substitutes output, issues calls or stores responses. A legitimate identifier can cost one extra turn.
+- Rank completed replies ahead of checkpoints and progress. Preserve the exact whitespace of completed text and reject truncated checkpoints.
+- Leave 20% of remaining shell time, at most 30 seconds, for a reply. A one-second command is allowed with a full second left. Reject incomplete relay responses instead of waiting indefinitely.
 
 The provider selection, Pi version and declared model match the starter. This branch contains no reused development artifacts. It needs fresh development runs and validation before it can be entered. The [local smoke workflow](https://github.com/rjcc/ple-clearance-audit/tree/live-tests) tests an open model in a disposable copy. It cannot establish the sponsored model's performance.

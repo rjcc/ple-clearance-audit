@@ -28,7 +28,7 @@ import {readFile} from 'node:fs/promises';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import { checkpoint, guardedWrites } from './earlysave.mjs';
+import { reviewLiteral, checkpoint, guardedWrites, commandWindow, watchRelayResponse } from './earlysave.mjs';
 
 const RELAY = process.env.TASK_RELAY_URL ?? "";
 const WORKDIR = process.env.TASK_WORKDIR ?? "/";
@@ -65,6 +65,7 @@ function relay(route: string, body: object, timeoutMs?: number): Promise<RelayRe
 				headers: { "Content-Type": "application/json", "Content-Length": data.length },
 			},
 			(res) => {
+				watchRelayResponse(res, reject);
 				const chunks: Buffer[] = [];
 				res.on("data", (chunk) => chunks.push(chunk));
 				res.on("end", () => {
@@ -149,6 +150,7 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 	// One timer and counter per Pi session. Do not poll or start extra model turns.
 	const remind = checkpoint(process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
 	const writes = guardedWrites(relay, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+	pi.on("tool_call", reviewLiteral(() => pi.getAllTools()));
 	pi.on("tool_result", (event) => {
 		writes.observe(event);
 		return remind(event);
@@ -185,7 +187,9 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 			operations: {
 				exec: async (command, cwd, { onData, signal, timeout }) => {
 					if (signal?.aborted) throw new Error("aborted");
-					const limit = execLimit(timeout, MAX_EXEC_SEC);
+					const limit = commandWindow(
+						execLimit(timeout, MAX_EXEC_SEC), process.env.PLE_START_MS, process.env.PLE_WINDOW_MS
+					);
 					const run = relay("exec", { command: `cd ${quote(cwd)} || exit 1\n${command}`, timeout_sec: limit });
 					// The relay cannot cancel an exec: an abort stops the wait, and the command runs on to its time limit.
 					const abort = new Promise<never>((_, reject) =>

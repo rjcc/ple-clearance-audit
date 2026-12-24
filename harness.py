@@ -200,7 +200,7 @@ class Run:
 
   def __init__(self, session: taskbridge.Session, model: str):
     self.session, self.model, self.replies = session, model, 0
-    self.has_handoff = False
+    self.handoff_rank = 0
 
   def save_handoff(self, message: dict[str, Any]) -> None:
     """Save ordinary answers verbatim, and identify incomplete work on cancel."""
@@ -211,20 +211,24 @@ class Run:
     text = "\n".join(
         p["text"] for p in parts
         if p.get("type") == "text" and isinstance(p.get("text"), str)
-    ).strip()
-    if not text:
+    )
+    if not text.strip():
       return
     has_call = any(p.get("type") == "toolCall" for p in parts)
-    if reason in (None, "stop", "end_turn") and not has_call:
-      self.session.final_message = text
-      self.has_handoff = True
-    elif text.startswith("[CHECKPOINT]") and reason not in ("length", "max_tokens"):
-      report = text.removeprefix("[CHECKPOINT]").strip()
-      if report:
-        self.session.final_message = "Last checkpoint before interruption:\n" + report
-        self.has_handoff = True
-    elif not self.has_handoff:
-      self.session.final_message = "Incomplete work, last progress message:\n" + text
+    # A provider may end a checkpoint with a normal stop. Classify the
+    # tag first and only promote complete, nonempty checkpoint records.
+    if text.lstrip().startswith("[CHECKPOINT]"):
+      report = text.lstrip().removeprefix("[CHECKPOINT]").strip()
+      if not report or reason in ("length", "max_tokens"):
+        return
+      rank, answer = 2, "Last checkpoint before interruption:\n" + report
+    elif reason in (None, "stop", "end_turn") and not has_call:
+      rank, answer = 3, text
+    else:
+      rank, answer = 1, "Incomplete work, last progress message:\n" + text.strip()
+    if rank >= self.handoff_rank:
+      self.handoff_rank = rank
+      self.session.final_message = answer
 
   async def on_event(self, event: dict[str, Any]) -> None:
     """Processes a parsed JSON event from Pi, updating final message and usage.
