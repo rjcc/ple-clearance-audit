@@ -1,6 +1,6 @@
 # Live tests with a local model
 
-This branch compares [the starter](https://github.com/rjcc/ple-clearance-audit/tree/1d04b5c5b6c3aaee46f81683939be5dfc9a80082) and [the handoff candidate](https://github.com/rjcc/ple-clearance-audit/tree/c11ff8799a84732fbcfafa934b11dfd058c41015). It contains validation scripts only. Neither the validation configuration nor this branch belongs in an entry.
+This branch compares [the starter](https://github.com/rjcc/ple-clearance-audit/tree/1d04b5c5b6c3aaee46f81683939be5dfc9a80082) and [the handoff candidate](https://github.com/rjcc/ple-clearance-audit/tree/4ad98d9f74724f0d9ef391aec1c89f57a8f394c1). It contains validation scripts only. Neither the validation configuration nor this branch belongs in an entry.
 
 The workflow uses the [official kit](https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3) and [local model protocol](https://github.com/google-research/ple/blob/40357c967e22240509792623c54ffd4a61e044d3/docs/local-models.md). In disposable copies, it leaves the runtime code intact, omits the development artifacts and replaces the model setting with [Qwen3-1.7B Q8_0](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF) or [Qwen3-4B Q8_0](https://huggingface.co/Qwen/Qwen3-4B-GGUF) on [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13705). The server runs on CPU with tools enabled. The key is random, process-local and expires with the runner. No hosted model service is used.
 
@@ -17,3 +17,7 @@ The test gives both versions a checkpoint. It measures retention conditional on 
 ## Tool discovery experiment
 
 [Initial comparison](https://github.com/rjcc/ple-clearance-audit/actions/runs/51670606790) and [checkpoint study](https://github.com/rjcc/ple-clearance-audit/actions/runs/51670973701) use the first handoff implementation. The next version keeps that logic and adds direct registration of tools whose names match up to twelve backticked identifiers in the instruction. Other tools stay discoverable on demand. A prompt asks the agent to use successful tool responses and respect exact output instructions. We compare the complete changes together. The live checks do not isolate each component's effect.
+
+## Guarded writes and deadlines
+
+The [tool discovery comparison](https://github.com/rjcc/ple-clearance-audit/actions/runs/51671287652) still showed a tool identifier copied as a value with the smaller model. The next revision challenges a direct write of a bare, unambiguous MCP name once, leaving the choice to the model. No task names or file paths are built into the check. It also preserves final answers ahead of checkpoints, handles interrupted relay responses and caps shell execution by remaining time. Run the two open-model checks on this combined change. Look at individual stage results, since an MCP warning does not make the official checker exit nonzero.

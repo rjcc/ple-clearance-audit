@@ -4,7 +4,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
-import {checkpoint, guardedWrites} from "./earlysave.mjs";
+import {EventEmitter} from "node:events";
+import {reviewLiteral, checkpoint, guardedWrites, commandWindow, watchRelayResponse} from "./earlysave.mjs";
 
 const event = Object.freeze({
   content: Object.freeze([{type:"text", text:"original"}, {type:"image", data:"png"}]),
@@ -35,6 +36,35 @@ test("a late first result supersedes earlier guidance", () => {
   const hook = checkpoint(100, 3000, () => 5000);
   assert.match(hook(event).content.at(-1).text, /~0s left.*Finish now/);
   assert.equal(hook(event), undefined);
+});
+
+test("late reminder respects exact output and the last whole second", () => {
+  const hook = checkpoint(0, 10000, () => 9000);
+  assert.match(hook(event).content.at(-1).text, /~1s left.*final reply, use it exactly/);
+});
+
+test("bound a command by its request and the remaining useful window", () => {
+  assert.equal(commandWindow(600, undefined, undefined), 600);
+  assert.equal(commandWindow(600, "bad", 2000), 600);
+  assert.equal(commandWindow(600, "1000", "1000000", () => 1000), 600);
+  assert.equal(commandWindow(600, 1000, 200000, () => 1000), 170);
+  assert.equal(commandWindow(600, 0, 100000, () => 90000), 8);
+  assert.equal(commandWindow(3, 0, 100000, () => 90000), 3);
+  assert.equal(commandWindow(600, 0, 1000, () => 0), 1);
+  for (const ms of [999, 0, -1000]) {
+    assert.throws(() => commandWindow(600, 0, 10000, () => 10000-ms), /No time/);
+  }
+  assert.throws(() => commandWindow(600, 0, 0, () => 0), /No time/);
+});
+
+test("response error and abort both settle a partial relay request", async () => {
+  for (const first of ["aborted", "error"]) {
+    const response = new EventEmitter();
+    const pending = new Promise((_, reject) => watchRelayResponse(response, reject));
+    if (first === "aborted") response.emit("aborted");
+    response.emit("error", new Error("incomplete body"));
+    await assert.rejects(pending, first === "aborted" ? /interrupted/ : /incomplete body/);
+  }
 });
 test("preserve data, leave error flag untouched, ignore nested tool calls", () => {
   const hook = checkpoint(0, 10000, () => 50);
@@ -122,4 +152,30 @@ if (process.argv[2]) test("replay public ATIF result counts", () => {
     console.log(k,"results, at least one more observed",coverage(rows),"/",rows.length,
                 "empty",coverage(empty),"/",empty.length);
   }
+});
+
+test("distinguish a literal tool name from its data without rewriting either", () => {
+  const guard = reviewLiteral(() => [{name:"mcp__plant__read_panel"}]);
+  const input = Object.freeze({content:"read_panel\n",path:"reading.txt"});
+  const write = {toolName:"write",input};
+  assert.equal(guard({...write,parentToolCallId:"nested"}), undefined);
+  assert.equal(guard({...write,toolName:"read"}), undefined);
+  for (const content of ["480 V", "read_panel and verify", "mcp__other__read_panel", "x".repeat(257)]) {
+    assert.equal(guard({...write, input:{content}}), undefined);
+  }
+  const response = guard(write);
+  assert.equal(response.block, true);
+  assert.match(response.reason, /mcp__plant__read_panel/);
+  assert.equal(guard(write), undefined);
+  assert.equal(input.content, "read_panel\n");
+});
+test("skip ambiguous or hidden lookups and bound the intervention", () => {
+  const tools = [{name:"mcp__a__read"}, {name:"mcp__b__read"},
+    {name:"mcp__a__ignore", exposure:"hidden"}, ...Array.from({length:10}, (_,i)=>({name:"mcp__x__get_"+i}))];
+  const guard = reviewLiteral(() => tools);
+  const check = content => guard({toolName:"write",input:{content}});
+  assert.equal(check("read"),undefined);
+  assert.equal(check("ignore"),undefined);
+  for (let i=0;i<8;i++) assert.equal(check("get_"+i).block,true);
+  assert.equal(check("get_8"),undefined);
 });

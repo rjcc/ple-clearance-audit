@@ -15,7 +15,7 @@ jobs:
           git -C source checkout --detach "$GITHUB_SHA"
           mkdir starter handoff
           git -C source archive 1d04b5c5b6c3aaee46f81683939be5dfc9a80082 harness.py taskbridge.py requirements.txt | tar xf - -C starter
-          git -C source archive c11ff8799a84732fbcfafa934b11dfd058c41015 harness.py taskbridge.py requirements.txt | tar xf - -C handoff
+          git -C source archive 4ad98d9f74724f0d9ef391aec1c89f57a8f394c1 harness.py taskbridge.py requirements.txt | tar xf - -C handoff
           cmp starter/requirements.txt handoff/requirements.txt
           python3 -m venv venv
           venv/bin/pip install -r handoff/requirements.txt

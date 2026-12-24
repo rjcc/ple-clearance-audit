@@ -57,5 +57,17 @@ report=json.loads(Path("../out/check.json").read_text())
 print("Kit stages:", [(s["name"],s["status"]) for s in report["stages"]])
 print("Local check only. ready =",report["ready"], "reason =",report.get("unready"))
 assert not report["ready"]
+# Only print tool identifiers, never actual arguments, output or headers.
+import re
+mp=Path("../out/mcp.json")
+if mp.exists():
+    out=json.loads(mp.read_text())
+    print("Relay request counts:",out.get("kinds"))
+    log=str(out.get("log",[]))
+    print("Named actions:",re.findall(r"pi: ([a-zA-Z0-9_]+) [{]",log)[:30])
+    print("Model usage:",out.get("usage"))
+for s in report["stages"]:
+    if s["name"] in ("mcp","cancel","smoke") and s["status"]!="pass":
+        print("::warning::Review "+s["name"]+" stage ("+s["status"]+")")
 PY
 exit "$result"

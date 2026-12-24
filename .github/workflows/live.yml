@@ -11,13 +11,10 @@ jobs:
       matrix:
         include:
           - label: handoff
-            rev: c11ff8799a84732fbcfafa934b11dfd058c41015
+            rev: 4ad98d9f74724f0d9ef391aec1c89f57a8f394c1
             model: Qwen3-1.7B
-          - label: starter
-            rev: 1d04b5c5b6c3aaee46f81683939be5dfc9a80082
-            model: Qwen3-4B
           - label: handoff
-            rev: c11ff8799a84732fbcfafa934b11dfd058c41015
+            rev: 4ad98d9f74724f0d9ef391aec1c89f57a8f394c1
             model: Qwen3-4B
     name: ${{ matrix.label }} with ${{ matrix.model }}
     runs-on: ubuntu-24.04

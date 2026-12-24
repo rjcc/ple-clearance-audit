@@ -58,6 +58,24 @@ class HandoffTest(unittest.IsolatedAsyncioTestCase):
         await self.emit("DONE")
         self.assertEqual(self.session.final_message, "DONE")
 
+    async def test_late_checkpoint_cannot_displace_completed_reply(self):
+        await self.emit("42")
+        await self.emit("[CHECKPOINT] temporary", "toolUse", True)
+        await self.emit("[CHECKPOINT] more work")
+        await self.emit("cancelled", "aborted")
+        self.assertEqual(self.session.final_message, "42")
+        await self.emit("  corrected answer\n")
+        self.assertEqual(self.session.final_message, "  corrected answer\n")
+
+    async def test_checkpoint_with_stop_cannot_masquerade_as_final(self):
+        await self.emit("[CHECKPOINT] short", "max_tokens")
+        await self.emit("[CHECKPOINT] ")
+        self.assertEqual(self.session.final_message, "")
+        await self.emit("  [CHECKPOINT] verified")
+        self.assertEqual(self.session.final_message, "Last checkpoint before interruption:\nverified")
+        await self.emit("DONE")
+        self.assertEqual(self.session.final_message, "DONE")
+
     def test_named_tool_cap(self):
         self.assertEqual(harness.referenced_tools("Read `lookup_asset` then `lookup_asset` again"),
                          {"lookup_asset":"direct"})
