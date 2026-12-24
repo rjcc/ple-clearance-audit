@@ -36,6 +36,7 @@ import asyncio
 import json
 import os
 import pathlib
+import secrets
 import shutil
 import subprocess
 import tempfile
@@ -70,6 +71,46 @@ NOTE = (
     " check what you wrote. When you are done, reply with a short summary of"
     " what you delivered and where."
 )
+
+
+# Modified for the PLE challenger: one read-only check and one targeted recheck.
+VERIFY_NOTE = """
+Track each requested output path, format and acceptance condition before solving.
+Write the first usable version early. Link controlling inputs to their page,
+cell or drawing callout. Recheck critical values independently against that
+source. Work in one unit system and one coordinate frame. Respect the task's
+scope while resolving revisions, reference levels and scale.
+
+Before finishing, verify saved outputs against the original request. Reopen
+them in their native parsers when possible. If useful, use bash with this
+read-only helper and a JSON object supplied via a single-quoted heredoc:
+python3 -I -B {path} <<'CHECK'
+{{"files":["output.ext"],"sources":[["extract.txt","480 V","Panel A"]],"units":[[1,"ft",304.8,"mm"]],"gaps":[[[0,0,0,1,1,1],[2,0,0,3,1,1],1]]}}
+CHECK
+Replace all examples with actual measurements and paths. Supply required files
+from the request, not a directory listing. Omit inapplicable optional arrays.
+Sources check a literal quote in a UTF-8 extract. Include the required asset
+tag as item three when it should be on that same line. Unit pairs test conversions, with optional
+fifth absolute tolerance in destination units. See UNITS in the helper. Gaps
+use two [xmin,ymin,zmin,xmax,ymax,zmax] boxes in the same frame and a minimum
+clearance. Inspect flagged envelopes against true geometry before changing a
+design. These are screening checks only. Fix confirmed defects, recheck once,
+then report remaining uncertainties concisely. Skip checks if short of time.
+"""
+
+
+async def verification_note(session: taskbridge.Session) -> str:
+  """Stage an optional checker in the task's private scratch space."""
+  left = session.time_left()
+  if session.cancelled.is_set() or (left is not None and left < 300):
+    return ""
+  path = f"/tmp/ple-{secrets.token_hex(12)}.py"
+  try:
+    code = (HERE / "verify.py").read_bytes()
+    size = await asyncio.wait_for(session.write_file(path, code), timeout=5)
+  except (TimeoutError, OSError, taskbridge.TaskError):
+    return ""
+  return VERIFY_NOTE.format(path=path) if size == len(code) else ""
 
 
 def provider() -> tuple[str, dict[str, Any]]:
@@ -204,7 +245,7 @@ class Run:
       )
     elif kind == "tool_execution_start":
       await self.session.log(
-          f"pi: {event.get('toolName')} {json.dumps(event.get('args'))[:300]}"
+          f"pi: {event.get('toolName')}"
       )
     elif kind in ("auto_retry_start", "compaction_start"):
       await self.session.log(f"pi: {kind} {json.dumps(event)[:300]}")
@@ -282,7 +323,7 @@ async def solve(session: taskbridge.Session) -> str:
           "--thinking",
           THINKING,
           "--append-system-prompt",
-          NOTE.format(workdir=session.workdir),
+          NOTE.format(workdir=session.workdir) + await verification_note(session),
       ]
       run = Run(session, model)
       done = await taskbridge.run_process(
