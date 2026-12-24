@@ -1,4 +1,8 @@
-# Live tests with open models
+# Live model tests
+
+[Hosted Opus and Gemini results](HOSTED.md) · [Kaggle Benchmarks notebook](hosted.ipynb) · [Estimate observations](estimates.csv)
+
+## Local open-model tests
 
 [Results and limitations](RESULTS.md) · [Kaggle writeup](https://www.kaggle.com/competitions/physical-engineerings-last-exam/writeups/the-missing-120-mm)
 

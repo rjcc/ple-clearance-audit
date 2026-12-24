@@ -1,0 +1,13 @@
+run,model,estimate,calculator_available,events,amount,amount_match,strict_pass,seconds
+1,Opus 5.5,A,0,lookup save read,102744.68,1,0,
+2,Opus 5.5,A,1,lookup calc save read,102744.68,1,1,
+3,Gemini 4 Neon,A,1,lookup calc save read,102744.68,1,1,
+4,Opus 5.5,B,1,lookup calc save read,209365.16,1,1,
+5,Gemini 4 Neon,B,0,lookup save read,209365.16,1,1,
+6,Gemini 4 Neon,A,0,lookup save read,102744.68,1,1,
+7,Opus 5.5,B,0,lookup save read,209365.16,1,0,
+8,Gemini 4 Neon,B,1,lookup calc save read,209365.16,1,1,
+9,Opus 5.5,C,1,lookup calc save read,1109544.00,1,1,22.24
+10,Opus 5.5,C,0,lookup save read,1109544.00,1,0,34.74
+11,Opus 5.5,D,0,lookup save save read,1029606.07,1,0,43.16
+12,Opus 5.5,D,1,lookup calc save read,1029606.07,1,0,8.69
