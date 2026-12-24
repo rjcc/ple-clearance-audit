@@ -1,5 +1,7 @@
 # Live model tests
 
+[Opus follow-up with the detailed calculator](REPLIES.md) · [Reproduction notebook](completion.ipynb) · [All 28 follow-up observations](replies.csv)
+
 [Hosted Opus and Gemini results](HOSTED.md) · [Kaggle Benchmarks notebook](hosted.ipynb) · [Estimate observations](estimates.csv)
 
 ## Local open-model tests

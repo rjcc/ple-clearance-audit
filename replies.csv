@@ -1,0 +1,29 @@
+order,condition,case,amount,calculator_calls,lookups,saves,readbacks,reply_required,reply_or_category,characters,all_pass,seconds
+1,base,D,1029606.07,1,1,1,1,done,done,4,1,7.58
+2,wording,D,1029606.07,1,1,1,1,done,done,4,1,6.8
+3,wording,A,102744.68,1,1,1,1,done,done,4,1,6.7
+4,base,A,102744.68,1,1,1,1,done,done,4,1,11.47
+5,base,C,1109544.00,1,1,1,1,done,extra prose,112,0,34.41
+6,wording,C,1109544.00,5,1,1,1,done,extra prose,437,0,83.9
+7,wording,B,209365.16,1,1,1,1,done,done,4,1,6.89
+8,base,B,209365.16,1,1,1,1,done,done,4,1,6.17
+9,wording,E,2.48,1,1,1,1,done,done,4,1,4.75
+10,wording,F,-15.68,1,1,1,1,done,done,4,1,8.66
+11,wording,G,2150289.16,1,1,1,1,done,done,4,1,9.79
+12,wording,H,265578.49,1,1,1,1,done,done,4,1,8.86
+13,plain,G,2150289.16,1,1,1,1,Filed.,Filed,5,0,
+14,plain,H,265578.49,1,1,1,1,CHECKED,CHECKED,7,1,
+15,detail,C,1109544.00,1,1,1,1,done,done,4,1,4.57
+16,detail,A,102744.68,1,1,1,1,done,done,4,1,6.05
+17,detail,B,209365.16,1,1,1,1,done,done,4,1,5.72
+18,detail,D,1029606.07,1,1,1,1,done,done,4,1,6.02
+19,detail,E,2.48,1,1,1,1,done,done,4,1,4.81
+20,detail,F,-15.68,1,1,1,1,done,done,4,1,7.85
+21,detail,G,2150289.16,1,1,1,1,done,done,4,1,5.27
+22,detail,H,265578.49,1,1,1,1,done,done,4,1,6.12
+23,detail,I,381305.02,1,1,1,1,done,done,4,1,5.72
+24,detail,J,1506829.04,1,1,1,1,done,done,4,1,5.04
+25,detail,K,1213035.36,1,1,1,1,done,done,4,1,5.35
+26,detail,L,3466713.73,1,1,1,1,done,done,4,1,5.12
+27,quoted,G,2150289.16,1,1,1,1,Filed.,Filed.,6,1,
+28,quoted,H,265578.49,1,1,1,1,CHECKED,CHECKED,7,1,
