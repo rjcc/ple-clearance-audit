@@ -28,6 +28,7 @@ import {readFile} from 'node:fs/promises';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import { checkpoint } from './earlysave.mjs';
 
 const RELAY = process.env.TASK_RELAY_URL ?? "";
 const WORKDIR = process.env.TASK_WORKDIR ?? "/";
@@ -141,6 +142,8 @@ export function isLocalTemp(p: string, tmp: string): boolean {
  */
 // tslint:disable-next-line:no-default-export
 export default function registerTaskTools(pi: ExtensionAPI) {
+	// One timer and counter per Pi session. Do not poll or start extra model turns.
+	pi.on("tool_result", checkpoint(process.env.PLE_START_MS, process.env.PLE_WINDOW_MS));
 	// pi saves a long command's output to a local temp file and points the model at it; reads of that file stay local.
 	const isLocal = (p: string) => isLocalTemp(p, tmpdir());
 

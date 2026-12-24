@@ -39,6 +39,7 @@ import pathlib
 import shutil
 import subprocess
 import tempfile
+import time
 from typing import Any
 
 import taskbridge
@@ -285,6 +286,11 @@ async def solve(session: taskbridge.Session) -> str:
           NOTE.format(workdir=session.workdir),
       ]
       run = Run(session, model)
+      # Share the process's useful window, excluding taskbridge's shutdown reserve.
+      window = taskbridge.time_share(session.time_left(), STOP_BEFORE_SEC)
+      if window is not None:
+        env["PLE_WINDOW_MS"] = str(int(window * 1000))
+        env["PLE_START_MS"] = str(time.time_ns() // 1_000_000)
       done = await taskbridge.run_process(
           argv,
           session,
