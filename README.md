@@ -1,4 +1,6 @@
-# Live tests with a local model
+# Live tests with open models
+
+[Results and limitations](RESULTS.md) · [Kaggle writeup](https://www.kaggle.com/competitions/physical-engineerings-last-exam/writeups/the-missing-120-mm)
 
 This branch compares [the starter](https://github.com/rjcc/ple-clearance-audit/tree/1d04b5c5b6c3aaee46f81683939be5dfc9a80082) and [the handoff candidate](https://github.com/rjcc/ple-clearance-audit/tree/a7f5a2db7c08595879e966bac2b34d8e21d735e5). It contains validation scripts only. Neither the validation configuration nor this branch belongs in an entry.
 
@@ -30,4 +32,4 @@ The workflow uses a new runner per model and harness, with no HF login, gated ta
 
 ## Transcribing one value
 
-In the [earlier 1.7B trial](https://github.com/rjcc/ple-clearance-audit/actions/runs/51672052961/job/159726572370) a warning on its own led to a repeat write of the same identifier. The next trial shows a quoted content argument for a single short measurement or identifier after a successful lookup. It never edits the model's arguments. The original independent lab is pinned to [the previous guard](https://github.com/rjcc/ple-clearance-audit/tree/4ad98d9f74724f0d9ef391aec1c89f57a8f394c1). The original lookup test remains unmodified.
+In the [earlier 1.7B trial](https://github.com/rjcc/ple-clearance-audit/actions/runs/51672052961/job/159726572370) a warning on its own led to a repeat write of the same identifier. The next trial shows a quoted content argument for a single short measurement or identifier after a successful lookup. It never edits the model's arguments. The independent engineering tests are pinned to [the previous guard](https://github.com/rjcc/ple-clearance-audit/tree/4ad98d9f74724f0d9ef391aec1c89f57a8f394c1). The original lookup test remains unmodified.
