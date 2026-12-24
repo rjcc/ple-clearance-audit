@@ -1,4 +1,8 @@
-# Pi with interruption recovery and file readback
+# Pi with exact signed totals
+
+This separate experiment adds one calculator to the [handoff version](https://github.com/rjcc/ple-clearance-audit/tree/a7f5a2db7c08595879e966bac2b34d8e21d735e5). The existing instructions and tools are unchanged. The model can call `sum_products` for estimates requiring two decimal places. It supplies 1 to 32 pairs of quantity and rate as JSON strings plus an overall decimal multiplier. Inputs can have signs, up to ten integer digits and eight fractional digits. The tool uses fixed-point integer arithmetic, including credits, and rounds only the final value to two places with half ties away from zero. It cannot choose the correct items, identify units or decide when the rounding rule applies.
+
+## Inherited recovery and readback
 
 Experimental implementation for [The Missing 120 mm](https://www.kaggle.com/competitions/physical-engineerings-last-exam/writeups/the-missing-120-mm). Based on [Google's official Pi starter](https://github.com/physical-engineerings-last-exam/submission-template) and retained under Apache 2.0. The [active reference](https://github.com/rjcc/ple-clearance-audit/tree/1d04b5c5b6c3aaee46f81683939be5dfc9a80082) stays separate.
 
