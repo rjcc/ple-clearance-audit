@@ -4,7 +4,7 @@ This branch reproduces the audit for the [Kaggle writeup](https://www.kaggle.com
 
 ## Reproduce
 
-From a clone on this audit branch, run the following with Python 3.12 and Node 24. The analysis reads public outputs, without running generated engineering scripts. The alternative harnesses deliberately omit the original artifacts.
+From a clone on this audit branch, run the following with Python 3.12 and Node 24. The analysis reads public outputs, without running generated engineering scripts in audit.py. The alternative harnesses deliberately omit the original artifacts.
 
 ```sh
 git worktree add --detach ../entry 1d04b5c5b6c3aaee46f81683939be5dfc9a80082
@@ -24,3 +24,11 @@ node ../timing/test-earlysave.mjs ../entry/artifacts
 - Cost points are published [PLE development averages](https://ple-bench.com/leaderboard?set=dev) with Pi held fixed, read 24 December 2026. They are separate from the one recorded starter run.
 
 See the [official competition kit](https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3) for environment setup. Validate the submitted tree and run a live smoke test using your own local proxy. Keep credentials outside this repository. Do not promote a modified harness until all 29 development outputs have been regenerated and verified.
+
+## Exported geometry experiment
+
+From this branch with the two worktrees above, run `bash mesh.sh ../entry ../checks` on Linux with Docker installed. This separate step checks the two published generator file identities, executes them inside an unprivileged offline container with temporary output, and reopens both IFC4 files using IfcOpenShell 0.8.4. The generated models are discarded when the container exits.
+
+The reader groups doors with the same world Y and Z extents and inspects the inner two of each row of four. It requires all eight box corners and confirms mesh volume against the bounding box before using the experimental branch's gap function. It tests contact, the measured boundary, a one-millimetre change and the nominal design requirement. The translation controls use copies of the measured coordinates. They leave all files unchanged.
+
+This tests a static geometrical interpretation. No inference is made about door motion, the hidden grading checks or a change in model reward.

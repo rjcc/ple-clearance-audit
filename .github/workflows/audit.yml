@@ -24,6 +24,9 @@ jobs:
           python3 study/audit.py entry
           (cd checks && python3 -B -m unittest -v test_verify)
           node timing/test-earlysave.mjs entry/artifacts
+      - name: Reopen both IFC exports and test the measured door faces
+        run: |
+          bash study/mesh.sh entry checks
       - name: Run the official artifact check
         working-directory: ple
         run: |
