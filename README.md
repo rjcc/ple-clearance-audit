@@ -1,6 +1,12 @@
-# Pi with exact signed totals
+# Pi with explicit reply instructions
 
-This separate experiment adds one calculator to the [handoff version](https://github.com/rjcc/ple-clearance-audit/tree/a7f5a2db7c08595879e966bac2b34d8e21d735e5). The existing instructions and tools are unchanged. The model can call `sum_products` for estimates requiring two decimal places. It supplies 1 to 32 pairs of quantity and rate as JSON strings plus an overall decimal multiplier. Inputs can have signs, up to ten integer digits and eight fractional digits. The tool uses fixed-point integer arithmetic, including credits, and rounds only the final value to two places with half ties away from zero. It cannot choose the correct items, identify units or decide when the rounding rule applies.
+This experimental branch changes the final response guidance in [the calculator candidate](https://github.com/rjcc/ple-clearance-audit/tree/f340fc022708f7c5d0a3eb9ede1e7043027afedd). Its earlier instructions asked for a summary even when the task prescribed an exact response. The revised instructions make the summary conditional, ask the agent to wait for tool results and discourage repeated writes. If verification fails, the agent should report the problem.
+
+The harness never fabricates a completion string or repairs a model response to pass the test. This branch needs its own PLE evaluation before use. The submitted starter stays separate.
+
+## Inherited calculator
+
+The previous experiment added one calculator to the [handoff version](https://github.com/rjcc/ple-clearance-audit/tree/a7f5a2db7c08595879e966bac2b34d8e21d735e5). The model can call `sum_products` for estimates requiring two decimal places. It supplies 1 to 32 pairs of quantity and rate as JSON strings plus an overall decimal multiplier. Inputs can have signs, up to ten integer digits and eight fractional digits. The tool uses fixed-point integer arithmetic, including credits, and rounds only the final value to two places with half ties away from zero. It cannot choose the correct items, identify units or decide when the rounding rule applies.
 
 ## Inherited recovery and readback
 
