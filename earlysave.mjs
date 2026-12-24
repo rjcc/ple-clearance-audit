@@ -76,10 +76,11 @@ export function guardedWrites(relay, startMs, windowMs, clock = Date.now) {
 
 // A dependent write can be generated alongside the lookup, before its result
 // exists. Flag a bare MCP tool identifier once per session and identifier.
-// Never substitute data, call a tool, replay a write or cache a tool response.
+// Never substitute data, call a tool or replay a write.
 export function reviewLiteral(getTools) {
   const warned = new Set();
-  return event => {
+  let last;
+  const review = event => {
     if (event.parentToolCallId || event.toolName !== "write") return;
     const raw = event.input?.content;
     if (typeof raw !== "string" || raw.length > 256 || warned.size >= 8) return;
@@ -89,6 +90,18 @@ export function reviewLiteral(getTools) {
       exposure !== "hidden" && name.startsWith("mcp__") &&
       (name === value || name.split("__").slice(2).join("__") === value));
     if (matches.length !== 1) return;
+    const prior = last;
+    last = undefined;
+    if (prior?.tool === matches[0].name) {
+      if (prior.value === value) return;
+      warned.add(value);
+      return {
+        block: true,
+        reason: "File not saved. Its content was the tool name. The last returned value was " +
+          JSON.stringify(prior.value) + ". For an exact copy, call write again with the original path and " +
+          JSON.stringify({content:prior.value}) + ". Check the task before using this value."
+      };
+    }
     warned.add(value);
     return {
       block: true,
@@ -98,4 +111,22 @@ export function reviewLiteral(getTools) {
         "Repeat the literal write only if the name itself is required."
     };
   };
+  // A single short scalar lives only in this agent process. Invalidate it
+  // on the next unrelated top-level result, error or use. Never interpret it.
+  review.observe = event => {
+    if (event.parentToolCallId) return;
+    last = undefined;
+    if (event.isError || !event.toolName?.startsWith("mcp__") ||
+        event.content?.length !== 1 || event.content[0]?.type !== "text") return;
+    const value = event.content[0].text;
+    if (typeof value !== "string" || !/^[A-Za-z0-9_+.%:-]{1,80}$/.test(value)) return;
+    last = {tool:event.toolName, value};
+    return {
+      content: [...event.content, {type:"text", text:
+        "The value above is data. To transcribe it exactly, the write argument is " +
+        JSON.stringify({content:value}) + ". Use the destination from the task."}],
+      structuredContent:event.structuredContent
+    };
+  };
+  return review;
 }
