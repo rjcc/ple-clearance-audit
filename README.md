@@ -7,3 +7,9 @@ The workflow uses the [official kit](https://github.com/google-research/ple/tree
 The official checker tests startup, a real model response, file creation, MCP tool use and cancellation. Inspect each stage in the logs. The official kit marks an own-model run ineligible for direct submission even if all tests pass. This measures basic operation, not a development score or validation of Opus. The open-model copies never go to Kaggle.
 
 To reproduce, run the steps in [.github/workflows/live.yml](.github/workflows/live.yml) on a clean Ubuntu 24.04 machine with Docker. The two extra test files exercise the checkpoint policy, bounded readbacks and interrupted responses independently of generation. Code under Apache 2.0. Credit to Google and the PLE authors for the starter and test kit.
+
+## Paired interruption study
+
+Run `python recovery.py PATH_TO_CHECKOUT starter` or `python recovery.py PATH_TO_CHECKOUT handoff` in an environment with the checkout’s Python requirements installed. See the exact checkout hashes in [.github/workflows/recovery.yml](.github/workflows/recovery.yml). This test opens a loopback WebSocket and feeds the two actual Pi event parsers the same synthetic replies. It sends cancellation after a new tool preamble, error, truncated message, aborted message or silent tool call. Three ordinary controls require the exact final answer, including a newer answer superseding the checkpoint.
+
+The test gives both versions a checkpoint. It measures retention conditional on an earlier summary existing. It does not estimate whether a model would supply a useful summary, how often these events occur or how task reward would change.

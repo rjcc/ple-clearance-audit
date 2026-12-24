@@ -1,0 +1,27 @@
+name: Compare retained checkpoints on the wire
+on:
+  push:
+    branches: [live-tests]
+    paths: [recovery.py, .github/workflows/recovery.yml]
+permissions: {}
+jobs:
+  paired-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch pinned implementations and dependency
+        run: |
+          git clone -q --branch live-tests https://github.com/rjcc/ple-clearance-audit.git source
+          git -C source checkout --detach "$GITHUB_SHA"
+          mkdir starter handoff
+          git -C source archive 1d04b5c5b6c3aaee46f81683939be5dfc9a80082 harness.py taskbridge.py requirements.txt | tar xf - -C starter
+          git -C source archive 6fbc6c814b29fb35fcb2d03d28562b313d42c2aa harness.py taskbridge.py requirements.txt | tar xf - -C handoff
+          cmp starter/requirements.txt handoff/requirements.txt
+          python3 -m venv venv
+          venv/bin/pip install -r handoff/requirements.txt
+      - name: Send identical events and compare returned WebSocket frames
+        run: |
+          echo "Starter"
+          venv/bin/python -B source/recovery.py starter starter
+          echo "Handoff candidate"
+          venv/bin/python -B source/recovery.py handoff handoff

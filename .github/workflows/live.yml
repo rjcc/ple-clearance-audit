@@ -2,6 +2,7 @@ name: Check Pi and the handoff candidate with an open model
 on:
   push:
     branches: [live-tests]
+    paths: [live.sh]
 permissions: {}
 jobs:
   real-model:
