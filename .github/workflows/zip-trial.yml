@@ -1,7 +1,7 @@
-name: Compare a two-file ZIP handoff in disposable Pi containers
+name: Verify the package_zip tool and run the same isolated trial
 on:
   push:
-    branches: [zip-trial]
+    branches: [zip-tool-trial]
     paths: ['.github/workflows/zip-trial.yml', 'zip_trial.py']
 permissions:
   contents: read
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        revision: [1d04b5c5b6c3aaee46f81683939be5dfc9a80082, b0f76bdf02d4984ca658af177dbf12cd504737f6]
+        revision: [41235261a1216bdf271e9ee5cab952b59ac61270]
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     env:
@@ -25,6 +25,14 @@ jobs:
           git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
           python3 -m pip install --user uv
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check the argument handling and the archived bytes
+        run: |
+          mkdir test
+          git -C source archive "$REV" | tar -xf - -C test
+          cp source/test-zip.mjs source/test_package_guard.py test/
+          cd test
+          node test-zip.mjs
+          python3 -m unittest -v test_package_guard
       - name: Run one isolated synthetic ZIP experiment, outside kit check
         run: |
           sed '/^result=0/,$d' source/live.sh > synthetic.sh

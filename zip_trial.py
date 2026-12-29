@@ -57,6 +57,8 @@ class DeliveryTrial(check.Checker):
                 status=result.status, package_ok=package_ok, exact_reply=exact,
                 requests=result.requests, kinds=result.kinds,
                 duration_s=round(time.monotonic()-start, 1), revision=os.environ["REV"])))
+            print("Verifier exit:", rc, "Model final message:",repr(result.final_message[:340]))
+            print("Tool names:", [str(t.get("function_name")) for s in result.steps if isinstance(s,dict) for t in s.get("tool_calls",[])])
             self.success = result.status=="completed" and package_ok and exact
 
 
