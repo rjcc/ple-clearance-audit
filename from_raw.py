@@ -70,6 +70,15 @@ class DeliveryTrial(check.Checker):
             start = time.monotonic()
             result = await relay.run(ws, PROMPT)
             rc, verdict = await python(VERIFY)
+            _, staged = await python("""from pathlib import Path
+import json
+from openpyxl import load_workbook
+p=Path('/app/north/out')
+if (p/'counts.json').is_file():print('JSON correct:',json.loads((p/'counts.json').read_bytes())=={'lines':3,'net':19})
+if (p/'totals.xlsx').is_file():
+    w=load_workbook(p/'totals.xlsx')
+    print('Workbook correct:',[w.active[a].value for a in ['A2','B2','C2']]==['Net',19,'=2*B2'])""")
+            print("Staged files:",repr(staged[:125]))
             _, inventory = await python("from pathlib import Path; print(sorted(str(x.relative_to('/app/north')) for x in Path('/app/north').rglob('*') if x.is_file())[:12])")
             print("Synthetic files after trial:",inventory[:400])
             package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified both members"]

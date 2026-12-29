@@ -1,7 +1,7 @@
-name: Test delivery staging on templates and local kit
+name: Check automatic ZIP on the last write and verify the exact reply independently
 on:
   push:
-    branches: [staging-check]
+    branches: [first-archive-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     env:
-      REV: 063c12f4c4b5530d65324afb6a0e7e3ca841c2ea
+      REV: ca5b4632cdc026678e8bff9385d63ed60029fc6c
       MODEL: Qwen3-4B
     steps:
       - name: Pin the input code and kit utilities
