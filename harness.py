@@ -362,7 +362,8 @@ async def solve(session: taskbridge.Session) -> str:
         env["PLE_BOOK_TOOL"] = "yes"
         advice += (
             " Use the workbook tool first to inspect each existing template and its headers."
-            " Use it again to fill all required rows with supported values, retaining the template."
+            " For named cell addresses choose cells with one address and value per edit."
+            " For tabular data fill rows in column order. Check the values read back against the brief."
             " Never write text to a binary file. Excel files must be real workbooks."
             " Use Python in the task container for layouts the workbook tool cannot handle."
         )

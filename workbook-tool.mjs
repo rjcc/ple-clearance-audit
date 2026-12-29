@@ -11,16 +11,22 @@ function quote(s) {
 export function bookTool(run, source, cwd) {
   return {
     name:"workbook", label:"Inspect or fill an Excel template",
-    description:"Inspect a supplied .xlsx with just template. Omit sheet for the active worksheet. Otherwise use an exact sheet name returned by inspection. To create a new workbook add output, start_row and rows, an array of row arrays. Use null to skip cells. Supply all rows together. Preserves existing formulas and verifies edits. Each call starts again with the template. No formula recalculation.",
+    description:"Inspect with template only. Omit sheet for the active worksheet. To write explicitly named cells use template, output and cells, e.g. [{\"address\":\"F7\",\"value\":9}]. Each value is the actual text or number to write. For rectangular data instead specify start_row and rows, an array of arrays with null to skip cells. Submit all edits together. Each call starts from the template. Existing formulas are protected and are not recalculated.",
     parameters:{type:"object",required:["template"],properties:{
       template:{type:"string"},output:{type:"string"},sheet:{type:"string"},
+      cells:{type:"array",items:{type:"object",required:["address","value"],properties:{
+        address:{type:"string"},value:{anyOf:[{type:"string"},{type:"number"},{type:"boolean"}]}
+      },additionalProperties:false}},
       start_row:{type:"integer",minimum:1},start_column:{type:"integer",minimum:1},
       rows:{type:"array",items:{type:"array",items:{anyOf:[{type:"string"},{type:"number"},{type:"boolean"},{type:"null"}]}}}
     },additionalProperties:false},
     async execute(id, args, signal) {
       if (signal?.aborted) throw new Error("aborted");
       if (!args || typeof args.template!=="string" || !/\.xlsx$/i.test(args.template)) throw new Error("An existing .xlsx template is required.");
-      if (args.output && (!Number.isInteger(args.start_row)||!Array.isArray(args.rows)||!args.rows.length)) throw new Error("Supply start_row and all rows for a new copy.");
+      if (args.cells!==undefined) {
+        if (!args.output || !Array.isArray(args.cells) || !args.cells.length || args.rows!==undefined || args.start_row!==undefined || args.start_column!==undefined)
+          throw new Error("For named cells supply output and cells only, without a row block.");
+      } else if (args.output && (!Number.isInteger(args.start_row)||!Array.isArray(args.rows)||!args.rows.length)) throw new Error("Supply output with cells or with start_row and rows.");
       const cmd = "cd "+quote(cwd)+" || exit 1\nprintf '%s' "+quote(JSON.stringify(args))+" | python3 -I -c "+quote(source);
       if (Buffer.byteLength(cmd) > 90000) throw new Error("Use openpyxl in bash for large workbooks.");
       const r=await run(cmd);
