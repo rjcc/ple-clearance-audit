@@ -53,6 +53,21 @@ class TableTest(unittest.TestCase):
         self.params.update(total_field="sum")
         with self.assertRaisesRegex(ValueError,"grouping key"):
             self.resolve()
+    def test_file_citation_requires_an_explicit_unique_location(self):
+        self.params["citation"]="rules.md"
+        self.assertEqual(self.resolve()["citation"],"rules.md / Clause 32")
+        for rule in ["CLEAR below 2, REFER otherwise.",
+                     "Section 2. CLEAR below 7, REFER otherwise.",
+                     "Section 5 and clause 6. CLEAR below 2, REFER otherwise.",
+                     "Section 7. CLEAR below 2, REFER otherwise.\\nSection 8. CLEAR below 2, REFER otherwise."]:
+            (self.root/"rules.md").write_text(rule.replace("\\n","\n"))
+            with self.assertRaises(ValueError):
+                self.resolve()
+    def test_reference_is_not_a_prefix_or_a_threshold(self):
+        for ref,limit in [("Clause 3",2),("Clause 32",32)]:
+            self.params.update(citation=ref,threshold=limit)
+            with self.assertRaises(ValueError):
+                self.resolve()
     def test_changed_source(self):
         self.data.write_text(self.data.read_text().replace("-9","8"))
         with self.assertRaises(ValueError):

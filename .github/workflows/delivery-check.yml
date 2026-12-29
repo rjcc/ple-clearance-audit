@@ -1,7 +1,7 @@
-name: Verify report content and model-generated final acknowledgements
+name: Repeat fixed reports with verified rule locations
 on:
   push:
-    branches: [verified-report-handoff-test]
+    branches: [verified-rule-locations-test]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 37
     env:
-      REV: d08b3e5afccd3c724791831343888049ace1a049
+      REV: d42ca3b31679f21d7458e00f5940d9e792988ff1
       VARIANT: ${{ matrix.mode }}
       MODEL: Qwen3-4B
     steps:
