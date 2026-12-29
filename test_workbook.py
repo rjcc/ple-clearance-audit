@@ -97,6 +97,38 @@ class WorkbookTest(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), self.prev)
         self.assertEqual(len(list(self.output.parent.iterdir())), 2)
 
+    def test_named_cells_readback(self):
+        edits = [dict(address=k, value=v) for k,v in [("D6","=literal"),("a4",False),("F3",-12.5)]]
+        result = run(dict(template=str(self.template), output=str(self.output), cells=edits))
+        self.assertEqual(result["sample"], {"D6":"=literal","A4":False,"F3":-12.5})
+        self.assertEqual(result["verified"], 3)
+        book = load_workbook(self.output)
+        self.assertEqual(book["Data"]["C2"].value, "=B2*2")
+        self.assertEqual(book["Data"]["D6"].data_type, "s")
+        self.assertEqual(book["Notes"]["A1"].value, "Remarks")
+
+    def test_no_ranges_or_out_of_bounds(self):
+        for addr in ("D0", "A01", "D1:E1", "Sheet!C1", "XFE1", "A1048577", "$B$7", "C2", None):
+            with self.subTest(addr=addr), self.assertRaises(ValueError):
+                run(dict(template=str(self.template), output=str(self.output),
+                         cells=[dict(address=addr, value=4)]))
+            self.assertEqual(self.output.read_bytes(), self.prev)
+
+    def test_duplicate_or_missing_edits(self):
+        edit = dict(address="X3", value=0)
+        for edits in ([], {}, [edit,dict(edit,address="x3")], [dict(edit,value=None)],
+                      [dict(address="A4")], [dict(edit, typo=True)]):
+            with self.assertRaises(ValueError):
+                run(dict(template=str(self.template), output=str(self.output), cells=edits))
+        with self.assertRaises(ValueError):
+            run(dict(self.args,cells=[edit]))
+        with self.assertRaises(ValueError):
+            run(dict(template=str(self.template), cells=[edit]))
+        self.assertEqual(self.output.read_bytes(), self.prev)
+
+    def test_sample_limit(self):
+        self.assertEqual(len(run(dict(self.args, rows=[list(range(12))], start_row=8))["sample"]), 8)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,3 +39,20 @@ test("real template to ZIP across the shell boundary",{skip:process.platform==="
   assert.ok(existsSync(dest));
   assert.ok(answer.details.sizes["result.xlsx"]>1000);
 });
+
+test("cell edits reject ambiguous row blocks before calling the relay", async()=>{
+  let calls=0;
+  const t=bookTool(async()=>{calls++},"x","/app");
+  const arg={template:"example.xlsx",output:"copy.xlsx",cells:[{address:"E7",value:8}]};
+  for (const more of [{cells:[]},{start_row:2},{start_column:1},{rows:[["a"]]},{output:""}])
+    await assert.rejects(t.execute("id",{...arg,...more}));
+  assert.equal(calls,0);
+});
+test("named cells through relay retain numeric and literal types",async()=>{
+  const cwd=mkdtempSync(join(tmpdir(),"named-cells-"));
+  execFileSync("python3",["-I","-c","from openpyxl import Workbook; Workbook().save('src.xlsx')"],{cwd});
+  const t=bookTool(async cmd=>({exit_code:0,output:execFileSync("/bin/sh",["-c",cmd],{encoding:"utf8"})}),readFileSync("workbook.py","utf8"),cwd);
+  const receipt=await t.execute("item",{template:"src.xlsx",output:"copy.xlsx",cells:[{address:"D6",value:"Owner's cost"},{address:"E6",value:-42}]});
+  assert.match(receipt.content[0].text,/"E6":-42/);
+  assert.match(receipt.content[0].text,/Owner's cost/);
+});

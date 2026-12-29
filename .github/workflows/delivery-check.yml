@@ -1,7 +1,7 @@
-name: Test direct CSV totals, template delivery and live kit checks
+name: Check workbook cell addresses, CSV totals and live local kit
 on:
   push:
-    branches: [column-check]
+    branches: [named-cells-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 34
     env:
-      REV: 00047bdaaf48a640b19af43052a1439e3b3fefaf
+      REV: 38d7f63f6f07fc9ad52535a0d2305ceba46ec3ed
       MODEL: Qwen3-4B
     steps:
       - name: Pin the input code and kit utilities
