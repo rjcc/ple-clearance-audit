@@ -70,6 +70,8 @@ class DeliveryTrial(check.Checker):
             start = time.monotonic()
             result = await relay.run(ws, PROMPT)
             rc, verdict = await python(VERIFY)
+            _, inventory = await python("from pathlib import Path; print(sorted(str(x.relative_to('/app/north')) for x in Path('/app/north').rglob('*') if x.is_file())[:12])")
+            print("Synthetic files after trial:",inventory[:400])
             package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified both members"]
             exact = result.final_message == 'done'
             print("SYNTHETIC TEMPLATE TO ZIP", json.dumps(dict(

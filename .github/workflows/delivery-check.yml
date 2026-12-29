@@ -1,7 +1,7 @@
-name: Test template preservation and correct delivery paths
+name: Retest active worksheets, ZIP readback, MCP and cancellation
 on:
   push:
-    branches: [workbook-check]
+    branches: [active-sheet-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     env:
-      REV: afc55f228988f4b8adf20909070eea00b1e0daed
+      REV: 2b2942185662b557e4888191f5ea579c6ca3e64b
       MODEL: Qwen3-4B
     steps:
       - name: Pin the input code and kit utilities

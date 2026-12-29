@@ -60,6 +60,21 @@ class WorkbookTest(unittest.TestCase):
         run(dict(self.args, rows=[["unit"]], sheet="Notes", start_column=3))
         self.assertEqual(load_workbook(self.output)["Notes"]["C2"].value, "unit")
 
+    def test_default_and_named_sheets(self):
+        for name in ("active","Active Sheet", "", "data", None):
+            self.assertEqual(run(dict(self.args, sheet=name))["sheet"], "Data")
+        with self.assertRaisesRegex(ValueError, "Choose from"):
+            run(dict(self.args, sheet="Unknown"))
+        self.assertEqual(run(dict(self.args, sheet="NOTES"))["sheet"], "Notes")
+
+    def test_real_active_sheet_name_wins(self):
+        book = load_workbook(self.template)
+        book.create_sheet("Active")
+        alt = self.output.parent / "other.xlsx"
+        book.save(alt)
+        self.assertEqual(run(dict(template=str(alt),sheet="active"))["sheet"],"Active")
+        self.assertEqual(run(dict(template=str(alt)))["sheet"],"Data")
+
     def test_guards(self):
         for change in [dict(rows=[["one", 1, "bad"]]), dict(rows=[[None]]),
                        dict(rows=[[{}]]), dict(rows=[]), dict(rows=[[]]), dict(rows=["x"]),
