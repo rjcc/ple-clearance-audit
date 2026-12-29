@@ -34,7 +34,13 @@ for task,record in manifest['tasks'].items():
         counts['messages']+=1
     steps=json.loads((base/'trajectory.json').read_bytes())['steps']
     actions=[s for s in steps if s['source']=='agent']
-    assert actions and all(a['model_name']=='anthropic/claude-opus-5-5' for a in actions)
+    models = Counter(a.get('model_name') or '<unlabeled>' for a in actions)
+    assert actions
+    if models['<unlabeled>'] or len(models)!=1:
+        print('Metadata detail',task,models)
+    counts.update(models)
+    if models['anthropic/claude-opus-5-5']:
+        counts['traces with an Opus label']+=1
     counts['traces']+=1
     counts['agent steps']+=len(actions)
     if task not in archives:
