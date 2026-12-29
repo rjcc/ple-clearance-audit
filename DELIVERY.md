@@ -22,7 +22,22 @@ I held the prompt, model, input contents and independent inspection fixed. In an
 
 Each row is one trial with local Qwen3-4B Q8_0 at temperature 0, seed 42. All three sessions reported completion. The [command-line version](https://github.com/rjcc/ple-clearance-audit/tree/b0f76bdf02d4984ca658af177dbf12cd504737f6) also passed the [official local smoke, MCP and cancellation tests](https://github.com/rjcc/ple-clearance-audit/actions/runs/52429647191/job/162185638103). Passing those tests did not guarantee it could deliver a ZIP.
 
-The [latest version](https://github.com/rjcc/ple-clearance-audit/tree/41235261a1216bdf271e9ee5cab952b59ac61270) exposes a named tool only for briefs mentioning a ZIP. The tool packages an explicit list of existing files, checks their structure, reads back the new archive and replaces the previous version only after it verifies the bytes. The revised guidance changed as well. The log counts relay requests, not model calls, and does not prove which command the model chose. The test supplied the input files. Creating the structural design, spreadsheets and justified choices remains a much harder task. No development score or gain is inferred.
+The [packaging version](https://github.com/rjcc/ple-clearance-audit/tree/41235261a1216bdf271e9ee5cab952b59ac61270) exposes a named tool only for briefs mentioning a ZIP. The tool packages an explicit list of existing files, checks their structure, reads back the new archive and replaces the previous version only after it verifies the bytes. The revised guidance changed as well. The log counts relay requests, not model calls, and does not prove which command the model chose. The test supplied the input files. Creating the structural design, spreadsheets and justified choices remains a much harder task. No development score or gain is inferred.
+
+## Starting with a table instead of finished files
+
+The model had to read a CSV, sum three movements (17, −4, 6), create a JSON file and a one-line memo, ZIP the pair, and reply with exactly `done`. The inspector reopened the ZIP, checked its inventory and CRCs, verified the source CSV was unchanged, recomputed the row count and net units, checked the JSON types and compared the memo after removing line endings. The reply comparison used no trimming.
+
+In the [first trial](https://github.com/rjcc/ple-clearance-audit/actions/runs/52432797348/job/162196294649), the package reached the last test and failed on the memo. I added a display of the synthetic memo to the verifier without changing the pass criteria. I also tried [returning short text files to the model](https://github.com/rjcc/ple-clearance-audit/tree/d2c0abf0e033faf5e4691bef736796e5cfc588a9) after reopening the ZIP. The revised tool flags duplicate JSON keys, numbers outside finite floating-point range and spreadsheets with only blank or placeholder strings.
+
+| Instruction | Original packaging tool | With short text readback |
+| --- | --- | --- |
+| [Unquoted line](https://github.com/rjcc/ple-clearance-audit/blob/1d90ea902eee368ba4a9b912dd73beb87a0d2f8c/from_raw.py) | [Failed](https://github.com/rjcc/ple-clearance-audit/actions/runs/52433570687/job/162198909946) | [Failed](https://github.com/rjcc/ple-clearance-audit/actions/runs/52433570687/job/162198910046) |
+| [Quoted line including the period](https://github.com/rjcc/ple-clearance-audit/blob/0b617d61c904ed907dc288b674db6996aeee57e9/from_raw.py) | [Passed](https://github.com/rjcc/ple-clearance-audit/actions/runs/52434245795/job/162201179656) | [Passed](https://github.com/rjcc/ple-clearance-audit/actions/runs/52434245795/job/162201180048) |
+
+In all four trials the agent used five relay requests, saved the correct numbers and replied `done`. Both versions wrote `Net: 19 units` when the prompt left it unclear whether the period belonged to the memo. With explicit quotation marks, both wrote `Net: 19 units.` The requirement was clearer. There was no observed accuracy gain from showing the archived text to the model.
+
+The [packaging version](https://github.com/rjcc/ple-clearance-audit/actions/runs/52432797348/job/162196295001) and [readback version](https://github.com/rjcc/ple-clearance-audit/actions/runs/52433570687/job/162198909576) passed all seven required test stages in our local check, including the smoke, MCP and cancellation exercises. The latter also passed 28 Python and 35 JavaScript tests. The kit correctly reported `ready = False` for each local model. These stripped test copies contain no prior dev answers.
 
 ## Separate Opus evidence
 
