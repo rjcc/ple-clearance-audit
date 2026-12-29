@@ -1,0 +1,37 @@
+name: Check packaging and interruption behavior
+on:
+  push:
+    branches: [package-check]
+    paths: ['.github/workflows/package-check.yml', 'test_package*.py']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      REV: b0f76bdf02d4984ca658af177dbf12cd504737f6
+      MODEL: Qwen3-4B
+    steps:
+      - name: Use a clean copy of the improved Pi harness
+        run: |
+          git clone -q https://github.com/rjcc/ple-clearance-audit.git source
+          git -C source checkout --detach "$GITHUB_SHA"
+          mkdir cases
+          git -C source archive "$REV" | tar -xf - -C cases
+          cp source/test_package*.py source/test_reply.py source/test-*.mjs cases/
+          git clone -q https://github.com/google-research/ple.git ple
+          git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+          python3 -m pip install --user uv
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Exercise missing files, interrupted writes, readback and tool handling
+        run: |
+          cd cases
+          uv run --no-project --with-requirements requirements.txt python -B -m unittest -v test_package_advice test_package_guard test_reply
+          node test-earlysave.mjs
+          node test-sum-products.mjs
+          node test-receipt.mjs
+      - name: Build and test using the official kit with a local CPU model
+        run: |
+          (cd ple && uv run python -m kit validate ../cases)
+          bash source/live.sh
