@@ -32,10 +32,14 @@ for task,record in manifest['tasks'].items():
     if record.get('final_message'):
         assert git('rev-parse','HEAD:artifacts/'+task+'/final_message.md')==record['final_message']
         counts['messages']+=1
-    steps=json.loads((base/'trajectory.json').read_bytes())['steps']
+    trace=json.loads((base/'trajectory.json').read_bytes())
+    labels = {'claude-opus-5-5','anthropic/claude-opus-5-5'}
+    assert trace['agent']['model_name'] in labels
+    counts['Opus 5.5 headers']+=1
+    steps=trace['steps']
     actions=[s for s in steps if s['source']=='agent']
     models = Counter(a.get('model_name') or '<unlabeled>' for a in actions)
-    assert actions
+    assert actions and set(models).issubset(labels | {'<unlabeled>'})
     if models['<unlabeled>'] or len(models)!=1:
         print('Metadata detail',task,models)
     counts.update(models)
