@@ -1,0 +1,31 @@
+name: Verify reference Opus traces and ZIP inventory
+on:
+  push:
+    branches: [delivery-audit]
+    paths: ['delivery.py', '.github/workflows/delivery.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Compare the submitted commit with the released Pi starter
+        run: |
+          git clone -q https://github.com/rjcc/ple-clearance-audit.git source
+          git -C source checkout --detach "$GITHUB_SHA"
+          git -C source worktree add --detach ../entry 1d04b5c5b6c3aaee46f81683939be5dfc9a80082
+          git clone -q https://github.com/physical-engineerings-last-exam/submission-template.git official
+          git -C official checkout --detach 22c26a93a9e4974b16e4351faab0e860ff9fb24f
+          test "$(git -C entry rev-parse HEAD^{tree})" = "$(git -C official rev-parse HEAD^{tree})"
+          git -C entry ls-files | wc -l
+          git clone -q https://github.com/google-research/ple.git ple
+          git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+      - name: Count file handoffs and explicit archive references
+        run: |
+          python3 -m pip install --user PyYAML
+          python3 source/delivery.py entry ple/eval/dev_set.yaml
+      - name: Cross-check the previously recorded calculator tests without inference
+        run: |
+          git -C source show 66cfd15592e809035b98e575b2a52463e47735a0:sum-products.mjs > source/sum-products.mjs
+          python3 source/verify_observations.py
