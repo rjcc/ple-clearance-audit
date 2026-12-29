@@ -1,7 +1,7 @@
-name: Check content advisories, live kit stages and synthetic delivery
+name: Compare source-backed corrections and typed workbooks on new synthetic inputs
 on:
   push:
-    branches: [archive-content-review-check]
+    branches: [evidence-and-repair-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -10,11 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [kit, template]
+        mode: [kit, baseline, corrected]
     runs-on: ubuntu-24.04
-    timeout-minutes: 34
+    timeout-minutes: 37
     env:
-      REV: 1067b6ee422cd3a581ba33892126777d05e5a48b
+      REV: ${{ matrix.mode == 'baseline' && '1067b6ee422cd3a581ba33892126777d05e5a48b' || '75e76a084cd4c3de5186235424ba0c26a8075f0c' }}
       MODEL: Qwen3-4B
     steps:
       - name: Pin the input code and kit utilities
@@ -36,6 +36,7 @@ jobs:
           uv pip install -r requirements.txt openpyxl==3.1.5
           for t in test-*.mjs; do node "$t"; done
           python -B -m unittest -v test_package_guard test_reply test_quality test_workbook test_delivery_paths test_delivery_plan test_delivery_review
+          if [[ "$REV" == "75e76a084cd4c3de5186235424ba0c26a8075f0c" ]]; then python -B -m unittest -v test_delivery_sources; fi
       - name: Test the pinned Pi revision under the official smoke, MCP and cancellation checks
         if: matrix.mode == 'kit'
         run: |

@@ -16,42 +16,58 @@ from kit import check
 # Only this synthetic task image adds openpyxl. No competition image or grader is altered.
 check.TASK_IMAGE = 'local-template-check:1'
 PROMPT = """You are working in `/app/north`. Write the final deliverable to `/app/north/out/packet.zip`.
-Read the input movements.csv. Sum every signed units value, including returns.
-Use the supplied owner.xlsx template and preserve both sheets. In the active sheet put the text "Net" in A2 and the numeric sum in B2. Preserve the other cells. Save it as totals.xlsx in out. Write a JSON summary with only the integer fields lines (number of data rows) and net (the signed sum).
-Put exactly these two files at the archive root:
-1. **`totals.xlsx`** completed owner template
-2. **`counts.json`** summary
+Read readings.csv and contract.md. Compute the net signed flow per (zone, meter) pair.
+Put exactly these three files at the archive root:
+1. **`usage.xlsx`** Fill the supplied report.xlsx template in its existing header order with one row per unique pair. Keep IDs as text, the totals as integers, and preserve the Instructions sheet. Use the contract for each row's status.
+2. **`totals.json`** Write only the two integer fields meters (number of distinct pairs) and net (overall signed flow).
+3. **`matrix.md`** List one line per pair containing its zone, meter, signed net flow and status. Cite the applicable section number of the contract. Show the numerical comparison for each pair.
 Verify the archive. Reply with exactly the word done."""
 SEED = """from pathlib import Path
 from openpyxl import Workbook
 p=Path('/app/north')
 p.mkdir()
-(p / 'movements.csv').write_text('bin,units\\nA,17\\nB,-4\\nC,6\\n')
-(p / 'out').mkdir()
+(p/'out').mkdir()
+(p/'readings.csv').write_text('# readings with corrections\\nzone,meter,flow\\nEast,M1,10\\nEast,M2,-2\\nWest,M1,9\\nWest,M2,3\\nEast,M1,-4\\nEast,M2,2\\nWest,M1,1\\nWest,M2,-10\\n')
+(p/'contract.md').write_text('Section 7. The status must be HIGH when net flow is 6 or greater, otherwise LOW.')
 w=Workbook()
-w.active.title='Inventory'
-w.active.append(['Line', 'Units', 'Check'])
-w.active['C2']='=2*B2'
-w.create_sheet('Source')['A1']='Retain this sheet.'
-w.save(p/'owner.xlsx')
+w.active.title='Usage'
+w.active.append(['meter','zone','status','net'])
+w.create_sheet('Instructions')['A1']='Preserve one row per meter and zone combination.'
+w.save(p/'report.xlsx')
 """
-VERIFY = """import zipfile,json,csv,io
-from pathlib import Path
+VERIFY = """from pathlib import Path
+import zipfile,csv,io,json,re
+from collections import Counter
 from openpyxl import load_workbook
 p=Path('/app/north')
-file=p/'out/packet.zip'
-if not file.is_file(): raise SystemExit(10)
-with (p/'movements.csv').open() as f:
-    values=[int(row['units']) for row in csv.DictReader(f)]
-if values != [17,-4,6] or load_workbook(p/'owner.xlsx').active['B2'].value is not None: raise SystemExit(11)
-with zipfile.ZipFile(file) as z:
-    if sorted(z.namelist()) != ['counts.json','totals.xlsx'] or z.testzip() is not None: raise SystemExit(12)
-    body=json.loads(z.read('counts.json'))
-    if body != {'lines':len(values), 'net':sum(values)} or any(type(i)!=int for i in body.values()): raise SystemExit(13)
-    w=load_workbook(io.BytesIO(z.read('totals.xlsx')))
-    if w.sheetnames!=['Inventory','Source'] or w['Source']['A1'].value!='Retain this sheet.': raise SystemExit(14)
-    if [w.active[a].value for a in ['A2','B2','C2']]!=['Net',sum(values),'=2*B2']: raise SystemExit(15)
-    print('verified both members')
+fn=p/'out/packet.zip'
+if not fn.is_file(): raise SystemExit(10)
+with zipfile.ZipFile(fn) as z:
+    if sorted(z.namelist())!=['matrix.md','totals.json','usage.xlsx'] or z.testzip(): raise SystemExit(11)
+    values=Counter()
+    with (p/'readings.csv').open() as f:
+        for r in csv.DictReader(line for line in f if not line.startswith('#')):
+            values[(r['zone'],r['meter'])]+=int(r['flow'])
+    if dict(values)!={('East','M1'):6,('East','M2'):0,('West','M1'):10,('West','M2'):-7}: raise SystemExit(12)
+    w=load_workbook(io.BytesIO(z.read('usage.xlsx')))
+    rows=list(w['Usage'].values)
+    template=w.sheetnames==['Usage','Instructions'] and w['Instructions']['A1'].value=='Preserve one row per meter and zone combination.' and rows[0]==('meter','zone','status','net')
+    expect={(m,k,('HIGH' if v>=6 else 'LOW'),v) for (k,m),v in values.items()}
+    inputs=load_workbook(p/'report.xlsx')
+    schedule=template and len(rows)==5 and set(rows[1:])==expect and all(type(r[3]) is int for r in rows[1:]) and inputs.active.max_row==1
+    def unique(pairs):
+        if len(set(x[0] for x in pairs))!=len(pairs): raise ValueError('duplicate key')
+        return dict(pairs)
+    obj=json.loads(z.read('totals.json'),object_pairs_hook=unique)
+    totals=obj=={'meters':len(values),'net':sum(values.values())} and all(type(v) is int for v in obj.values())
+    matrix=z.read('matrix.md').decode()
+    cite=bool(re.search(r'(?i)(?:section|sec[.]?|§)\\s*7\\b',matrix))
+    def match(m,k,status,v):
+        return any(m in line and k in line and status in line and re.search(r'(?<![A-Za-z0-9.-])'+str(v)+r'(?![0-9])',line) for line in matrix.splitlines())
+    coverage=sum(match(*item) for item in expect)
+    print(dict(typed_schedule=schedule,totals=totals,citation=cite,matrix_coverage=coverage))
+    if not schedule or not totals or not cite or coverage!=4: raise SystemExit(13)
+    print('verified all three files')
 """
 
 class DeliveryTrial(check.Checker):
@@ -73,18 +89,9 @@ class DeliveryTrial(check.Checker):
             start = time.monotonic()
             result = await relay.run(ws, PROMPT)
             rc, verdict = await python(VERIFY)
-            _, staged = await python("""from pathlib import Path
-import json
-from openpyxl import load_workbook
-p=Path('/app/north/out')
-if (p/'counts.json').is_file():print('Synthetic JSON:',(p/'counts.json').read_text()[:110], 'JSON correct:',json.loads((p/'counts.json').read_bytes())=={'lines':3,'net':19})
-if (p/'totals.xlsx').is_file():
-    w=load_workbook(p/'totals.xlsx')
-    print('Synthetic cells:',[w.active[a].value for a in ['A2','B2','C2']],'Workbook correct:',[w.active[a].value for a in ['A2','B2','C2']]==['Net',19,'=2*B2'])""")
-            print("Staged files:",repr(staged[:320]))
             _, inventory = await python("from pathlib import Path; print(sorted(str(x.relative_to('/app/north')) for x in Path('/app/north').rglob('*') if x.is_file())[:12])")
             print("Synthetic files after trial:",inventory[:400])
-            package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified both members"]
+            package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified all three files"]
             exact = result.final_message == 'done'
             print("SYNTHETIC TEMPLATE TO ZIP", json.dumps(dict(
                 status=result.status, package_ok=package_ok, exact_reply=exact,
