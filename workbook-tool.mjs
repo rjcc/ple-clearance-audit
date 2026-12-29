@@ -11,9 +11,11 @@ function quote(s) {
 export function bookTool(run, source, cwd) {
   return {
     name:"workbook", label:"Inspect or fill an Excel template",
-    description:"Inspect with template only. Omit sheet for the active worksheet. To write explicitly named cells use template, output and cells, e.g. [{\"address\":\"F7\",\"value\":9}]. Each value is the actual text or number to write. For rectangular data instead specify start_row and rows, an array of arrays with null to skip cells. Submit all edits together. Each call starts from the template. Existing formulas are protected and are not recalculated.",
+    description:"Inspect with template only. Omit sheet for the active worksheet. To write explicitly named cells use template, output and cells, e.g. [{\"address\":\"F7\",\"value\":9}]. Each value is the actual text or number to write. For rectangular data instead specify start_row and rows, an array of arrays with null to skip cells. For a complete table, start_row=2 and columns in the same order as your rows align values to the template headers. Add source_csv and key_columns to require one row per distinct source key. Submit all edits together. Each call starts from the template. Existing formulas are protected and are not recalculated.",
     parameters:{type:"object",required:["template"],properties:{
       template:{type:"string"},output:{type:"string"},sheet:{type:"string"},
+      confirm_layout:{type:"boolean",description:"Only if the source justifies an intentionally partial or uniform data block."},
+      columns:{type:"array",items:{type:"string"}}, source_csv:{type:"string"}, key_columns:{type:"array",items:{type:"string"}},
       cells:{type:"array",items:{type:"object",required:["address","value"],properties:{
         address:{type:"string"},value:{anyOf:[{type:"string"},{type:"number"},{type:"boolean"}]}
       },additionalProperties:false}},

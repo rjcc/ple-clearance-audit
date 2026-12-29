@@ -52,6 +52,55 @@ def positions(req, rows):
             yield i, j, val
 
 
+
+def align_table(req, sheet, rows):
+    """Align supplied values by header, optionally verifying the complete key set."""
+    columns=req.get("columns")
+    if columns is None:
+        check(not ("source_csv" in req or "key_columns" in req), "supply columns and all row values")
+        return rows
+    check(isinstance(columns,list) and columns and all(type(c) is str and c.strip() for c in columns)
+          and len(set(columns))==len(columns) and len(columns)<=256, "unique column names required")
+    check(req.get("start_row")==2 and req.get("start_column",1)==1 and "cells" not in req,
+          "header mode requires start_row 2 and no cell list or offset")
+    headers=[sheet.cell(1,j).value for j in range(1,min(sheet.max_column,257)+1)]
+    while headers and headers[-1] is None:
+        headers.pop()
+    check(len(headers)==len(columns) and set(headers)==set(columns),
+          "supply each template column exactly once. Headers: "+str(headers)[:340])
+    check(isinstance(rows,list) and rows and all(isinstance(r,list) and len(r)==len(columns) for r in rows),
+          "row width must match all headers. Use null for optional fields.")
+    index=[columns.index(c) for c in headers]
+    aligned=[[row[j] for j in index] for row in rows]
+    if "source_csv" not in req and "key_columns" not in req:
+        return aligned
+    import csv
+    keys=req.get("key_columns")
+    check(isinstance(keys,list) and keys and all(type(k) is str and k in headers for k in keys)
+          and len(keys)==len(set(keys)), "select shared key_columns in the declared columns")
+    path=Path(req.get("source_csv") or "")
+    check(path.suffix.lower()==".csv" and path.is_file() and path.stat().st_size<=10000000,
+          "provide a CSV of up to 10 MB")
+    def as_key(values):
+        check(all(type(v) in (str,int) and str(v).strip() for v in values),"empty or nonliteral record key")
+        return tuple(str(v).strip() for v in values)
+    actual=[as_key([row[headers.index(k)] for k in keys]) for row in aligned]
+    check(len(set(actual))==len(actual),"duplicate keys in workbook rows")
+    expected=set()
+    with path.open(encoding="utf-8-sig",newline="") as f:
+        it=csv.reader(f,strict=True)
+        head=next((row for row in it if row and not row[0].lstrip().startswith("#")),[])
+        check(all(head.count(k)==1 for k in keys),"missing or ambiguous source key column")
+        idx=[head.index(k) for k in keys]
+        for i,row in enumerate(it):
+            if not row: continue
+            check(i<100000 and len(row)==len(head),"malformed or oversized CSV")
+            expected.add(as_key([row[j] for j in idx]))
+    check(set(actual)==expected, f"source key mismatch. Expected {len(expected)} unique records. "
+          f"Missing {len(expected-set(actual))}, unknown {len(set(actual)-expected)}.")
+    return aligned
+
+
 def run(req):
     source = Path(req["template"])
     check(source.suffix.lower() == ".xlsx" and source.is_file(), "need existing xlsx")
@@ -76,6 +125,21 @@ def run(req):
     out = Path(dest)
     check(out.suffix.lower() == ".xlsx" and not out.is_symlink(), "need xlsx destination")
     check(not out.exists() or not source.samefile(out), "cannot overwrite template")
+    rows = align_table(req, sheet, rows)
+    if (isinstance(rows,list) and len(rows)>=4 and req.get("start_row")==2
+            and req.get("start_column",1)==1 and sheet.max_column<=100
+            and all(isinstance(row,list) and row for row in rows)):
+        headers=[sheet.cell(1,j).value for j in range(1,sheet.max_column+1)]
+        while headers and headers[-1] is None:
+            headers.pop()
+        if len(headers)>=3 and all(type(h) is str and h.strip() for h in headers):
+            short=any(len(row)!=len(headers) for row in rows)
+            same=all(row[1:]==rows[0][1:] for row in rows)
+            if (short or same) and req.get("confirm_layout") is not True:
+                raise ValueError("Check the source. "+
+                    ("All values after the first column repeat. " if same else "")+
+                    ("Mismatched row width. " if short else "")+
+                    "Correct the rows or use confirm_layout only if intentional. Headers: "+str(headers)[:240])
     edits = {}
     for i, j, val in positions(req, rows):
         check(type(val) in (str, bool, int, float), "need JSON scalars")

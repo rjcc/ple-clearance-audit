@@ -16,7 +16,7 @@ with path.open("rb") as f:
     buf = f.read(cap + 1)
 checked(len(buf) <= cap and b"\0" not in buf, "Invalid CSV or size.")
 reader = csv.reader(io.StringIO(buf.decode("utf-8-sig"), newline=""), strict=True)
-header = next(reader, [])
+header = next((row for row in reader if row and not row[0].lstrip().startswith("#")), [])
 checked(header and all(s.strip() for s in header), "Missing CSV header.")
 checked(len(header) == len(set(header)), "Duplicate CSV headers.")
 checked(key in header, "Read the header and supply an exact column name.")

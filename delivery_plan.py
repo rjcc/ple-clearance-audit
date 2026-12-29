@@ -68,7 +68,7 @@ print(json.dumps(dict(fresh=fresh,files=found,layouts=layouts)))"""
 
 async def prepare(session):
     root,dest=resolve_brief(session.instruction,session.workdir)
-    if not dest:
+    if not dest or root == "/":
         return session.workdir,"",[],""
     names=inventory(session.instruction)
     r=await session.exec(shlex.join(["python3","-I","-c",SCAN,root,dest,*names]),timeout_sec=12)
@@ -99,3 +99,36 @@ async def rescue(session,dest,names):
     line=shlex.join(["python3","-I","-c",tool,"--exclusive","--",parent,dest,*names])
     r=await session.exec("test ! -e "+shlex.quote(dest)+" && "+line,timeout_sec=15)
     return r.get("exit_code")==0 and not r.get("truncated") and not r.get("timed_out")
+
+
+async def collect(session, root, dest):
+    left=session.time_left()
+    if root in ("","/") or not dest or (left is not None and left<180):
+        return ""
+    from collections import Counter
+    terms=Counter(re.findall(r"[a-z]{5,}",session.instruction.lower()))
+    words=[k for k,n in terms.most_common(80) if k not in
+           {"which","these","those","their","where","there","should","other","every","while","would"}]
+    code=Path(__file__).with_name("source_preview.py").read_text(encoding="utf8")
+    cmd=shlex.join(["python3","-I","-c",code,root,dest,*words])
+    r=await session.exec(cmd,timeout_sec=30)
+    if r.get("exit_code")!=0 or r.get("truncated") or r.get("timed_out"):
+        return ""
+    records=json.loads(r["output"]).get("records")
+    if not isinstance(records,list) or not records or not all(isinstance(x,str) for x in records):
+        return ""
+    result="\n".join(records)
+    return result if len(result.encode())<=11000 else ""
+
+
+async def audit(session, dest, names, mode="review"):
+    if not names or not dest:
+        return {}
+    base=Path(__file__).parent
+    guard=(base/"package_guard.py").read_text(encoding="utf-8").split('if __name__ == "__main__":')[0]
+    code=guard+"\n"+(base/"archive_review.py").read_text(encoding="utf-8")
+    r=await session.exec(shlex.join(["python3","-I","-c",code,mode,dest,*names]),timeout_sec=20)
+    if r.get("exit_code")!=0 or r.get("truncated") or r.get("timed_out"):
+        return {}
+    data=json.loads(r["output"])
+    return data if isinstance(data,dict) else {}
