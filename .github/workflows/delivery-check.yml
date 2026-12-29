@@ -1,7 +1,7 @@
-name: Require final delivery and verify document reads with two synthetic input sets
+name: Verify three grouped reports created by Pi from source data
 on:
   push:
-    branches: [verified-delivery-check]
+    branches: [source-backed-reports-test]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -10,11 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [kit, original, alternate]
+        mode: [kit, original, alternate, different]
     runs-on: ubuntu-24.04
     timeout-minutes: 37
     env:
-      REV: 12461caafda73b986be509b0254aa51a0df0f9de
+      REV: 47b08ae742ff1537dd94c60e2548c406e35bd2cd
       VARIANT: ${{ matrix.mode }}
       MODEL: Qwen3-4B
     steps:
@@ -39,7 +39,7 @@ jobs:
             node "$t"
           done
           python -B -m unittest -v test_package_guard test_reply test_quality test_workbook test_delivery_paths test_delivery_plan test_delivery_review
-          python -B -m unittest -v test_delivery_sources test_delivery_reconcile test_delivery_documents test_delivery_grouped test_delivery_final
+          python -B -m unittest -v test_delivery_sources test_delivery_reconcile test_delivery_documents test_delivery_grouped test_delivery_final test_delivery_render test_delivery_rule
       - name: Test the pinned Pi revision under the official smoke, MCP and cancellation checks
         if: matrix.mode == 'kit'
         run: |

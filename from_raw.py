@@ -77,6 +77,24 @@ if os.environ.get("VARIANT")=="alternate":
     VERIFY=VERIFY.replace("('East','M1'):6,('East','M2'):0,('West','M1'):10,('West','M2'):-7","('East','M1'):-7,('East','M2'):9,('West','M1'):6,('West','M2'):6")
     PROMPT,SEED,VERIFY=[s.replace("East","Bay").replace("West","Port").replace("M1","L3").replace("M2","L9") for s in (PROMPT,SEED,VERIFY)]
 
+if os.environ.get("VARIANT")=="different":
+    # Change labels, files, reference, threshold, heading order and boundary direction.
+    def rename(s):
+        for before,after in [
+                ("readings.csv","delta.csv"),("contract.md","rules.md"),
+                ("report.xlsx","blank.xlsx"),("totals.json","balances.json"),("usage.xlsx","activity.xlsx"),
+                ("matrix.md","comparison.md"),("packet.zip","report.zip"),
+                ("zone","region"),("meter","device"),("flow","change"),("net","balance"),
+                ("status","rating"),("Section 7","Section 12"),("HIGH","REVIEW"),("LOW","NORMAL"),
+                ("6 or greater","less than 6"),("v>=6","v<6"),(r"\s*7\b",r"\s*12\b")]:
+            s=s.replace(before,after)
+        return s
+    PROMPT,SEED,VERIFY=map(rename,(PROMPT,SEED,VERIFY))
+    SEED=SEED.replace("['device','region','rating','balance']","['region','device','balance','rating']")
+    VERIFY=(VERIFY.replace("['comparison.md','balances.json','activity.xlsx']","['activity.xlsx','balances.json','comparison.md']")
+            .replace("('device','region','rating','balance')","('region','device','balance','rating')")
+            .replace("set(rows[1:])==expect and all(type(r[3]) is int", "set(rows[1:])=={(k,m,v,t) for m,k,t,v in expect} and all(type(r[2]) is int"))
+
 class DeliveryTrial(check.Checker):
     async def _serve(self, sub, image, rt):
         async with self._running(sub, image, rt) as run:
@@ -94,6 +112,7 @@ class DeliveryTrial(check.Checker):
 import hashlib
 root=Path('/app/north')
 print([hashlib.sha256((root/n).read_bytes()).hexdigest() for n in ['report.xlsx','contract.md','readings.csv']])"""
+            if os.environ.get('VARIANT')=='different': unchanged=rename(unchanged)
             rc0,initial=await python(unchanged)
             assert rc0==0 and initial
             # Explicit time budget for the synthetic experiment only.
@@ -117,6 +136,7 @@ print([hashlib.sha256((root/n).read_bytes()).hexdigest() for n in ['report.xlsx'
             print("Verifier details:",repr(verdict[:260]))
             print("Verifier exit:", rc, "Model final message:",repr(result.final_message[:340]))
             import re
+            print("Synthetic grouped report arguments:",[v[:400] for v in str(result.log).split("pi: grouped_report ")[1:4]])
             print("Tool names:",re.findall(r"pi: ([a-zA-Z0-9_]+) [{]",str(result.log))[:60])
             print("Tokens:",result.usage)
             self.success = result.status=="completed" and package_ok and exact
