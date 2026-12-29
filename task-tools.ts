@@ -25,7 +25,7 @@ import {
   createWriteToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import {readFile} from 'node:fs/promises';
-import {readFileSync} from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
 import {columnTool} from './csv-column.mjs';
 import {deliveryTools} from './stage.mjs';
 import {bookTool, textWrites} from './workbook-tool.mjs';
@@ -181,7 +181,14 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 		const limit = commandWindow(45, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
 		return relay("exec", {command, timeout_sec: limit});
 	}, readFileSync(path.join(process.env.PLE_PACKER_DIR!, "package_guard.py"), "utf8"),
-		WORKDIR, process.env.PLE_ZIP_DEST, true) : undefined;
+		WORKDIR, process.env.PLE_ZIP_DEST, true, (digest: string) => {
+			// Private to the Pi process and its parent. Never add metadata to the deliverable.
+			const marker = process.env.PLE_DRAFT_RECEIPT;
+			if (marker) {
+				try { writeFileSync(marker, digest, {flag:"wx", mode:0o600}); }
+				catch { /* Never replace a prior receipt. The verified archive still exists. */ }
+			}
+		}) : undefined;
 	const prepareDelivery = deliveryTools(WORKDIR, process.env.PLE_ZIP_DEST, members, firstArchive);
 	const register = (tool: any) => pi.registerTool(inTask(prepareDelivery(tool), WORKDIR));
 

@@ -53,6 +53,12 @@ def positions(req, rows):
 
 
 
+def as_key(values):
+    check(all(type(v) in (str, int) and str(v).strip() for v in values),
+          "empty or nonliteral record key")
+    return tuple(str(v).strip() for v in values)
+
+
 def align_table(req, sheet, rows):
     """Align supplied values by header, optionally verifying the complete key set."""
     columns=req.get("columns")
@@ -81,9 +87,6 @@ def align_table(req, sheet, rows):
     path=Path(req.get("source_csv") or "")
     check(path.suffix.lower()==".csv" and path.is_file() and path.stat().st_size<=10000000,
           "provide a CSV of up to 10 MB")
-    def as_key(values):
-        check(all(type(v) in (str,int) and str(v).strip() for v in values),"empty or nonliteral record key")
-        return tuple(str(v).strip() for v in values)
     actual=[as_key([row[headers.index(k)] for k in keys]) for row in aligned]
     check(len(set(actual))==len(actual),"duplicate keys in workbook rows")
     expected=set()
@@ -99,6 +102,28 @@ def align_table(req, sheet, rows):
     check(set(actual)==expected, f"source key mismatch. Expected {len(expected)} unique records. "
           f"Missing {len(expected-set(actual))}, unknown {len(set(actual)-expected)}.")
     return aligned
+
+
+def verify_keyed_table(req, saved, rows):
+    """Compare the reopened sheet against rows already matched to the source CSV."""
+    headers = [saved.cell(1, j).value for j in range(1, len(req["columns"]) + 1)]
+    keys = [headers.index(k) + 1 for k in req["key_columns"]]
+    expected = {as_key([row[j-1] for j in keys]) for row in rows}
+    # A distant formatted cell can make iter_rows materialize millions of blank cells.
+    # The normal openpyxl worksheet already stores only instantiated cells here.
+    populated = {i for (i, j), cell in saved._cells.items()
+                 if i > 1 and j in keys and cell.value is not None}
+    check(len(populated) == len(rows), "readback key count mismatch. Check trailing template rows.")
+    actual = {as_key([saved.cell(i, j).value for j in keys]) for i in populated}
+    check(actual == expected and len(actual) == len(populated), "readback source key mismatch")
+    fields = [j for j in range(1, len(headers)+1) if j not in keys]
+    if fields and len(rows) >= 4 and req.get("confirm_layout") is not True:
+        def payload(i):
+            values = (saved.cell(i, j).value for j in fields)
+            return tuple((type(v), v.strip() if isinstance(v, str) else v) for v in values)
+        first = payload(2)
+        check(any(payload(i) != first for i in populated),
+              "Check the source. All non-key fields repeat. Use confirm_layout only if intentional.")
 
 
 def run(req):
@@ -126,7 +151,7 @@ def run(req):
     check(out.suffix.lower() == ".xlsx" and not out.is_symlink(), "need xlsx destination")
     check(not out.exists() or not source.samefile(out), "cannot overwrite template")
     rows = align_table(req, sheet, rows)
-    if (isinstance(rows,list) and len(rows)>=4 and req.get("start_row")==2
+    if ("source_csv" not in req and isinstance(rows,list) and len(rows)>=4 and req.get("start_row")==2
             and req.get("start_column",1)==1 and sheet.max_column<=100
             and all(isinstance(row,list) and row for row in rows)):
         headers=[sheet.cell(1,j).value for j in range(1,sheet.max_column+1)]
@@ -163,6 +188,8 @@ def run(req):
         verify = load_workbook(name)
         check(verify.sheetnames == book.sheetnames, "sheet list changed")
         saved = verify[sheet.title]
+        if "source_csv" in req:
+            verify_keyed_table(req, saved, rows)
         for addr, expected in edits.items():
             cell = saved[addr]
             check(cell.value == expected and cell.data_type != "f"

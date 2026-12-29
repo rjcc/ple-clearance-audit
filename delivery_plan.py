@@ -132,3 +132,19 @@ async def audit(session, dest, names, mode="review"):
         return {}
     data=json.loads(r["output"])
     return data if isinstance(data,dict) else {}
+
+async def reconcile(session,dest,names,receipt):
+    """Adopt improved staging edits only for a recorded, still-identical first draft."""
+    left=session.time_left()
+    if not dest or not names or (left is not None and left<45):
+        return "skipped"
+    try:
+        if receipt.is_symlink() or not receipt.is_file() or receipt.stat().st_size!=64:
+            return "unrecorded"
+        baseline=receipt.read_text(encoding="ascii")
+    except (OSError,UnicodeError):
+        return "unrecorded"
+    if not re.fullmatch(r"[0-9a-f]{64}",baseline):
+        return "unrecorded"
+    result=await audit(session,dest,names,baseline)
+    return result.get("status","unverified")

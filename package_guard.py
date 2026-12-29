@@ -5,6 +5,7 @@ Pass the complete list of required root filenames. Only those files are
 included. Structural checks cannot verify engineering content or completeness.
 """
 import argparse
+import hashlib
 import io
 import json
 import math
@@ -227,6 +228,12 @@ def package(stage, output, names, *, receipt=False, exclusive=False):
                         remaining -= len(name.encode()) + len(data)
                     except UnicodeDecodeError:
                         pass
+        if exclusive and receipt and reviews:
+            with open(temp, "rb") as draft:
+                digest = hashlib.sha256()
+                for block in iter(lambda: draft.read(1024*1024), b""):
+                    digest.update(block)
+                fingerprint = digest.hexdigest()
         if exclusive:
             if os.name == "nt":
                 os.rename(temp, output)  # On Windows rename refuses an existing file.
@@ -242,6 +249,8 @@ def package(stage, output, names, *, receipt=False, exclusive=False):
     meta = {"sizes": sizes, "readback": preview}
     if reviews:
         meta["review"] = reviews
+        if exclusive:
+            meta["draft_sha256"] = fingerprint
     return meta
 
 

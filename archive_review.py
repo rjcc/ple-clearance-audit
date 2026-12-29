@@ -1,7 +1,7 @@
 """Inspect only a newly created archive. Preserve manually modified archives."""
 import hashlib
 if "package" not in globals():
-    from package_guard import package, validate, leaf, Path, ZipFile, io, tempfile, os, json
+    from package_guard import package, validate, leaf, Path, ZipFile, BadZipFile, io, tempfile, os, json
 
 def ident_bytes(data):
     return hashlib.sha256(data).hexdigest()
@@ -32,6 +32,7 @@ def refresh(path,names,baseline):
     if not current or current["archive"]!=baseline:
         return "changed"
     changed=False
+    expected={}
     new={}
     for name in names:
         p=path.parent/name
@@ -42,7 +43,8 @@ def refresh(path,names,baseline):
         validate(name,data,warnings)
         if warnings:
             new[name]=warnings
-        if ident_bytes(data)!=current["members"][name]:
+        expected[name]=ident_bytes(data)
+        if expected[name]!=current["members"][name]:
             changed=True
     if not changed:
         return "unchanged"
@@ -56,10 +58,30 @@ def refresh(path,names,baseline):
         pending=Path(temp)/"next.zip"
         package(path.parent,pending,names,exclusive=True)
         checked=archive_state(pending,names)
-        if not checked or checked["review"]!=new or not path.is_file() or path.is_symlink() or ident_bytes(path.read_bytes())!=baseline:
+        if (not checked or checked["members"]!=expected or checked["review"]!=new
+                or not path.is_file() or path.is_symlink() or ident_bytes(path.read_bytes())!=baseline):
             return "changed"
         os.replace(pending,path)
     return "refreshed"
+
+def missing_inventory(path,names):
+    """Report only explicitly requested files under a fresh, still empty ZIP target."""
+    if path.exists() or path.is_symlink() or any(p.is_symlink() for p in path.parents):
+        return {}
+    review={}
+    for name in names:
+        leaf(name)
+        p=path.parent/name
+        if p.is_symlink() or (p.exists() and not p.is_file()):
+            return {}
+        if not p.exists() or p.stat().st_size==0:
+            review[name]="missing or empty"
+        elif p.stat().st_size<=32*1024**2:
+            try:
+                validate(name,p.read_bytes())
+            except (ValueError,RuntimeError,KeyError,OSError,BadZipFile):
+                review[name]="invalid file format"
+    return dict(incomplete=True,review=review or {path.name:"missing final ZIP"})
 
 if __name__=="__main__":
     import sys
@@ -72,6 +94,6 @@ if __name__=="__main__":
             state["owned"]=all((path.parent/n).is_file() and not (path.parent/n).is_symlink()
                 and (path.parent/n).stat().st_size<=64*1024**2 and ident_bytes((path.parent/n).read_bytes())==v
                 for n,v in state["members"].items())
-        print(json.dumps(state or {}))
+        print(json.dumps(state or missing_inventory(path,names)))
     else:
         print(json.dumps(dict(status=refresh(path,names,mode))))
