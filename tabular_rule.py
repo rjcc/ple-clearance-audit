@@ -47,7 +47,7 @@ def derive(root,dest,names,expected,params):
     citation=params["citation"]
     for token in [yes,no,total,count,label,citation]:
         check_spec(isinstance(token,str) and re.fullmatch(r"[\w§][\w .:#/-]{0,70}",token),"Use short literal field names, labels and citation.")
-    check_spec(yes!=no and count!=total and label not in keys,"Use distinct names.")
+    check_spec(yes!=no and count!=total,"Use distinct names.")
     tests={">=":operator.ge,">":operator.gt,"<":operator.lt,"<=":operator.le,"==":operator.eq,"!=":operator.ne}
     check_spec(op in tests,"Unsupported threshold operator.")
     books=[]
@@ -76,9 +76,19 @@ def derive(root,dest,names,expected,params):
             h.pop()
     finally:
         wb.close()
+    # A grouping key is never a writable classification. Recover only when the
+    # total field names a unique numeric slot and the source names the other.
+    if label in keys:
+        extras=[x for x in h if x not in keys]
+        candidates=[x for x in extras if x!=total]
+        check_spec(len(extras)==2 and extras.count(total)==1 and len(candidates)==1 and
+                   isinstance(candidates[0],str) and candidates[0].strip() and
+                   re.search(r"(?<!\w)"+re.escape(candidates[0])+r"(?!\w)",references[0][1],re.I),
+                   "A grouping key cannot be the label. Choose a non-key classification header.")
+        label=candidates[0]
     rest=[x for x in h if x not in keys and x!=label]
     check_spec(len(h)==len(keys)+2 and len(set(h))==len(h) and len(rest)==1 and
-               all(isinstance(x,str) and x.strip() for x in h) and label in h,
+               all(isinstance(x,str) and x.strip() for x in h) and label in h and label not in keys,
                "Choose the template heading for the text labels. The other non-key column gets the numeric sum.")
     rows=[]
     comparisons=[]
