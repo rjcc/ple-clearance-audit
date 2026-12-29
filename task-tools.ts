@@ -26,6 +26,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import {readFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
+import {deliveryTools} from './stage.mjs';
 import {bookTool, textWrites} from './workbook-tool.mjs';
 import {zipTool} from './package-zip.mjs';
 import http from 'node:http';
@@ -174,7 +175,8 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 	// No separate access check: readOp and writeOp report a missing or unwritable file, one round trip fewer.
 	const access = async () => {};
 	// tslint:disable-next-line:no-any
-	const register = (tool: any) => pi.registerTool(inTask(tool, WORKDIR));
+	const prepareDelivery = deliveryTools(WORKDIR, process.env.PLE_ZIP_DEST, JSON.parse(process.env.PLE_ARCHIVE_MEMBERS || "[]"));
+	const register = (tool: any) => pi.registerTool(inTask(prepareDelivery(tool), WORKDIR));
 
 	// Experimental exact decimal arithmetic with a receipt. No relay access.
 	register(receiptTool);

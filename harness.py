@@ -350,7 +350,12 @@ async def solve(session: taskbridge.Session) -> str:
           root, dest, names, note = await delivery_plan.prepare(session)
           env["TASK_WORKDIR"] = root
           env["PLE_ZIP_DEST"] = dest
+          env["PLE_ARCHIVE_MEMBERS"] = json.dumps(names)
           advice += note
+          if names:
+            advice += (" Complete one file at a time and move on once saved. Required filenames "
+                       "written by name alone are staged beside the ZIP. Use write for JSON and Markdown,"
+                       " workbook for Excel templates, then package_zip for all members.")
         except (taskbridge.TaskError, OSError, ValueError, KeyError):
           await session.log("No automatic ZIP destination available.")
       if re.search(r"(?i)\.xlsx\b", session.instruction):
