@@ -295,6 +295,9 @@ def archive_guidance(brief: str) -> str:
       " already staged. Otherwise inventory schemas, create every required"
       " file from evidence and package a first complete version before"
       " optimization. Check shared identifiers, units, and totals yourself."
+      " Preserve any exact text including its terminal punctuation. Compare"
+      " the readback with the requested wording and numbers. If they differ,"
+      " correct the source and repackage before claiming success."
       " Never substitute filler. Use bash for archives with subfolders."
   )
 
