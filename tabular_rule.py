@@ -61,10 +61,25 @@ def derive(root,dest,names,expected,params):
         if path.suffix.lower() in {".md",".txt"} and path.stat().st_size<=100000:
             text=path.read_text(encoding="utf-8-sig")
             for line in text.splitlines():
-                if (len(line)<=1000 and citation.casefold() in line.casefold() and
-                    all(re.search(r"(?<!\w)"+re.escape(term)+r"(?!\w)",line) for term in (yes,no)) and
-                    any(Decimal(s)==Decimal(str(boundary)) for s in re.findall(r"(?<!\w)[+-]?\d+(?:\.\d+)?",line))):
-                    references.append((path.name,line))
+                if len(line)>1000:
+                    continue
+                markers=list(re.finditer(r"(?i)(?:\b(?:section|clause|article|rule|sec[.])|§)\s*\d+(?:[.]\d+)*[a-z]?\b",line))
+                if citation.casefold()==path.name.casefold():
+                    # A file by itself is not a clause. Recover only a single explicit
+                    # locator on the same line as the two labels and numeric boundary.
+                    if len(markers)!=1:
+                        continue
+                    location=markers[0].group()
+                elif re.search(r"(?<!\w)"+re.escape(citation)+r"(?![\w]|[.]\d)",line,re.I):
+                    location=citation
+                else:
+                    continue
+                rule_text=line
+                for marker in reversed(markers):
+                    rule_text=rule_text[:marker.start()]+" "+rule_text[marker.end():]
+                if (all(re.search(r"(?<!\w)"+re.escape(term)+r"(?!\w)",rule_text) for term in (yes,no)) and
+                    any(Decimal(s)==Decimal(str(boundary)) for s in re.findall(r"(?<!\w)[+-]?\d+(?:\.\d+)?",rule_text))):
+                    references.append((path.name,line,location))
     check_spec(len(references)==1,"Use a source citation, two exact labels and the numeric threshold from one unique rule line.")
     check_spec(len(books)==1 and books[0].stat().st_size<6_000_000,"Expected one small workbook template.")
     with ZipFile(books[0]) as z:
@@ -103,7 +118,7 @@ def derive(root,dest,names,expected,params):
     return dict(template=books[0].name,headers=h,rows=rows,sheet_file=fields[".xlsx"],
                 json_file=fields[".json"],matrix_file=fields[".md"],
                 totals={count:len(rows),total:number_cell(grouped["totals"][metric])},
-                comparisons=comparisons,citation=references[0][0]+" / "+citation)
+                comparisons=comparisons,citation=references[0][0]+" / "+references[0][2])
 
 
 if __name__=="__main__":
