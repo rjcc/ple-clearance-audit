@@ -1,7 +1,7 @@
-name: Compare source-backed corrections and typed workbooks on new synthetic inputs
+name: Check staged archive recovery with equal synthetic time limits
 on:
   push:
-    branches: [evidence-and-repair-check]
+    branches: [checked-draft-recovery-test]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -10,11 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [kit, baseline, corrected]
+        mode: [kit, baseline, keyed, recovery]
     runs-on: ubuntu-24.04
     timeout-minutes: 37
     env:
-      REV: ${{ matrix.mode == 'baseline' && '1067b6ee422cd3a581ba33892126777d05e5a48b' || '75e76a084cd4c3de5186235424ba0c26a8075f0c' }}
+      REV: ${{ matrix.mode == 'baseline' && '1067b6ee422cd3a581ba33892126777d05e5a48b' || matrix.mode == 'keyed' && '75e76a084cd4c3de5186235424ba0c26a8075f0c' || '48604ff0d2f4b1c81447bcc518db5870094b0599' }}
       MODEL: Qwen3-4B
     steps:
       - name: Pin the input code and kit utilities
@@ -34,9 +34,12 @@ jobs:
           uv venv --python 3.12 .venv
           source .venv/bin/activate
           uv pip install -r requirements.txt openpyxl==3.1.5
-          for t in test-*.mjs; do node "$t"; done
+          for t in test-*.mjs; do
+            if [[ "$t" == test-reconcile.mjs && "$REV" != "48604ff0d2f4b1c81447bcc518db5870094b0599" ]]; then continue; fi
+            node "$t"
+          done
           python -B -m unittest -v test_package_guard test_reply test_quality test_workbook test_delivery_paths test_delivery_plan test_delivery_review
-          if [[ "$REV" == "75e76a084cd4c3de5186235424ba0c26a8075f0c" ]]; then python -B -m unittest -v test_delivery_sources; fi
+          if [[ "$REV" == "48604ff0d2f4b1c81447bcc518db5870094b0599" ]]; then python -B -m unittest -v test_delivery_sources test_delivery_reconcile; fi
       - name: Test the pinned Pi revision under the official smoke, MCP and cancellation checks
         if: matrix.mode == 'kit'
         run: |

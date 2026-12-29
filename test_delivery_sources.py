@@ -99,6 +99,53 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(before,self.target.read_bytes() if self.target.exists() else None)
             self.assertGreater(run(dict(kw,confirm_layout=True))["verified"],0)
 
+    def test_reopened_keys_reject_stale_template_rows(self):
+        run(self.req)
+        before = self.target.read_bytes()
+        for extra in [("C", "04"), ("A", "01"), (None, "02")]:
+            wb = Workbook()
+            wb.active.append(["zone","meter","flow","reason"])
+            for j, value in enumerate(extra, 1):
+                wb.active.cell(18, j, value)
+            wb.save(self.book)
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "readback key count"):
+                run(dict(self.req, confirm_layout=True))
+            self.assertEqual(before, self.target.read_bytes())
+
+    def test_styled_blank_rows_and_other_sheets_do_not_count(self):
+        wb = load_workbook(self.book)
+        wb.active["A900000"].number_format = "@"
+        wb["Instructions"]["B20"] = "Preserve these instructions."
+        wb.save(self.book)
+        self.assertEqual(run(self.req)["verified"], 16)
+        self.assertEqual(load_workbook(self.target)["Instructions"]["B20"].value,
+                         "Preserve these instructions.")
+
+    def test_composite_keys_cannot_hide_uniform_payloads(self):
+        run(self.req)
+        before = self.target.read_bytes()
+        clones = [[meter, 0, zone, "idle"] for meter, _, zone, _ in self.req["rows"]]
+        with self.assertRaisesRegex(ValueError, "non-key fields repeat"):
+            run(dict(self.req, rows=clones))
+        self.assertEqual(before, self.target.read_bytes())
+        self.assertEqual(run(dict(self.req, rows=clones, confirm_layout=True))["verified"], 16)
+        self.assertEqual(load_workbook(self.target).active["C5"].value, 0)
+
+    def test_key_only_records_have_no_payload_to_compare(self):
+        wb = Workbook()
+        wb.active.append(["meter","zone"])
+        wb.save(self.book)
+        rows = [[meter, zone] for meter, _, zone, _ in self.req["rows"]]
+        self.assertEqual(run(dict(self.req, columns=["meter","zone"], rows=rows))["verified"], 8)
+
+    def test_repeated_nulls_preserve_different_template_values(self):
+        wb = load_workbook(self.book)
+        for row in range(2, 6):
+            wb.active.cell(row, 4, "note " + str(row))
+        wb.save(self.book)
+        rows = [[meter, 0, zone, None] for meter, _, zone, _ in self.req["rows"]]
+        self.assertEqual(run(dict(self.req, rows=rows))["verified"], 12)
+
     def stage_draft(self):
         run(dict(template=str(self.book),output=str(self.target),start_row=2,
                  rows=[[str(i),"same",0] for i in range(4)],confirm_layout=True))

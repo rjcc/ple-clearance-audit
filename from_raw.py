@@ -15,6 +15,8 @@ from kit import check
 
 # Only this synthetic task image adds openpyxl. No competition image or grader is altered.
 check.TASK_IMAGE = 'local-template-check:1'
+# Set the budget before the isolated synthetic container is connected.
+check.SMOKE_TIMEOUT_SEC = 1500
 PROMPT = """You are working in `/app/north`. Write the final deliverable to `/app/north/out/packet.zip`.
 Read readings.csv and contract.md. Compute the net signed flow per (zone, meter) pair.
 Put exactly these three files at the archive root:
@@ -84,8 +86,10 @@ class DeliveryTrial(check.Checker):
 
             assert (await python(SEED))[0] == 0
             # Explicit time budget for the synthetic experiment only.
-            relay.agent_timeout_sec = 1500
-            print("Independent synthetic budget (seconds):",relay.agent_timeout_sec)
+            assert relay.agent_timeout_sec==1500
+            remaining=relay.deadline-time.monotonic() if relay.deadline else relay.agent_timeout_sec
+            print("Synthetic seconds remaining before prompt:",round(remaining,1))
+            assert 1440 < remaining <= 1500
             start = time.monotonic()
             result = await relay.run(ws, PROMPT)
             rc, verdict = await python(VERIFY)
