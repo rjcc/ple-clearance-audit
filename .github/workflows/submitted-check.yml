@@ -1,0 +1,57 @@
+name: Verify submitted Pi with a local model
+on:
+  push:
+    branches: [submitted-check]
+    paths: ['.github/workflows/submitted-check.yml']
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      REV: 1d04b5c5b6c3aaee46f81683939be5dfc9a80082
+      MODEL: Qwen3-4B
+    steps:
+      - name: Pin the submitted tree and the official kit
+        run: |
+          git clone -q https://github.com/rjcc/ple-clearance-audit.git source
+          git -C source checkout --detach 0a6e5fcd74b7cb20a4d11a4305532f93bcf72518
+          git clone -q https://github.com/google-research/ple.git ple
+          git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+          git clone -q --no-local source original
+          git -C original checkout --detach "$REV"
+          python3 -m pip install --user uv
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check the original config and all committed artifacts
+        run: |
+          cd ple
+          uv run python -m kit validate ../original
+          uv run python -m kit artifacts ../original
+      - name: Run kit check with a local model and the original harness files
+        run: |
+          set -eu
+          # Keep the artifacts in the temporary local tree as well. Only the
+          # model and local URL in submission.yaml differ from the pinned entry.
+          sed -e "s/ -- \\. ':(exclude)artifacts'/ -- ./" \
+              -e 's/assert not Path("entry\/artifacts").exists()/assert Path("entry\/artifacts").is_dir()/' \
+              source/live.sh > local.sh
+          bash local.sh
+          diff -qr -x .git -x submission.yaml original entry
+          python3 - <<'PY'
+          import json
+          report=json.load(open("out/check.json"))
+          stages={s["name"]:s["status"] for s in report["stages"]}
+          for key in ["files","build","model","listen","smoke","mcp","cancel"]:
+              assert stages.get(key)=="pass", stages
+          PY
+      - name: Restore and verify the exact sponsored configuration without inference
+        if: always()
+        run: |
+          set -eu
+          cd ple
+          test "$(git -C ../original rev-parse HEAD)" = "$REV"
+          test -z "$(git -C ../original status --porcelain)"
+          uv run python -m kit validate ../original
+          uv run python -m kit artifacts ../original
+          echo 'Local model for inference. No sponsored Opus connection claimed.'
