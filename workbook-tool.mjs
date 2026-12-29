@@ -11,7 +11,7 @@ function quote(s) {
 export function bookTool(run, source, cwd) {
   return {
     name:"workbook", label:"Inspect or fill an Excel template",
-    description:"Inspect a supplied .xlsx with just template and optional sheet. To create a new workbook add output, start_row and rows, an array of row arrays. Use null to skip cells. Supply all rows together. Preserves existing formulas and verifies edits. Each call starts again with the template. No formula recalculation.",
+    description:"Inspect a supplied .xlsx with just template. Omit sheet for the active worksheet. Otherwise use an exact sheet name returned by inspection. To create a new workbook add output, start_row and rows, an array of row arrays. Use null to skip cells. Supply all rows together. Preserves existing formulas and verifies edits. Each call starts again with the template. No formula recalculation.",
     parameters:{type:"object",required:["template"],properties:{
       template:{type:"string"},output:{type:"string"},sheet:{type:"string"},
       start_row:{type:"integer",minimum:1},start_column:{type:"integer",minimum:1},

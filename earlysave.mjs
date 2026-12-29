@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Pi 1.1.0 tool_result hook. State is per task and never contains task data.
-export function checkpoint(startMs, windowMs, clock = Date.now) {
+export function checkpoint(startMs, windowMs, clock = Date.now, archive = false) {
   const start = Number(startMs), budget = Number(windowMs);
   const timed = Number.isFinite(start) && Number.isFinite(budget) && budget > 0;
   let count = 0, stage = 0;
@@ -14,6 +14,7 @@ export function checkpoint(startMs, windowMs, clock = Date.now) {
     stage = closing ? 2 : 1;
     const advice = closing
       ? "Finish now. Keep the last usable version and verify its destination. If the task specifies a final reply, use it exactly. Otherwise state any gaps."
+      : archive ? "Continue using tools. Verify the required files, create the ZIP at the requested path and reopen it before your final answer. A progress message cannot deliver files."
       : "Save a complete supported first version if feasible. Stage locally until release conditions hold. Reopen key outputs. Check units, thresholds and source references. If continuing, start your next tool-call message with [CHECKPOINT] and briefly state verified results, saved paths and gaps. Keep the final answer in the requested format.";
     const left = timed ? " ~" + Math.max(0, Math.floor((budget - elapsed) / 1000)) + "s left." : "";
     const note = {type: "text", text: "[Harness checkpoint." + left + "] " + advice};

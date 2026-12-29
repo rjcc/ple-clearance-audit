@@ -152,7 +152,7 @@ export function isLocalTemp(p: string, tmp: string): boolean {
 // tslint:disable-next-line:no-default-export
 export default function registerTaskTools(pi: ExtensionAPI) {
 	// One timer and counter per Pi session. Do not poll or start extra model turns.
-	const remind = checkpoint(process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+	const remind = checkpoint(process.env.PLE_START_MS, process.env.PLE_WINDOW_MS, Date.now, Boolean(process.env.PLE_ZIP_DEST));
 	const writes = guardedWrites(relay, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
 	const review = reviewLiteral(() => pi.getAllTools());
 	pi.on("tool_call", review);

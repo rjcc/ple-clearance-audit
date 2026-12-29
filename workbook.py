@@ -26,7 +26,15 @@ def run(req):
     check(source.suffix.lower() == ".xlsx" and source.is_file(), "need existing xlsx")
     rows, dest = req.get("rows", []), req.get("output")
     book = load_workbook(source)
-    sheet = book[req["sheet"]] if req.get("sheet") is not None else book.active
+    title = req.get("sheet")
+    check(title is None or isinstance(title, str), "sheet must be a name")
+    by_name = {s.casefold():s for s in book.sheetnames}
+    if title and title.casefold() in by_name:
+        sheet = book[by_name[title.casefold()]]
+    elif not title or title.strip().casefold() in ("", "active", "active sheet"):
+        sheet = book.active
+    else:
+        raise ValueError(f"Unknown sheet. Choose from {book.sheetnames[:12]} or omit sheet for the active worksheet.")
     check(sheet in book.worksheets, "choose a worksheet")
     if dest in (None, ""):
         check(rows == [], "output required for rows")
