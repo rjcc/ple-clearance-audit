@@ -148,3 +148,46 @@ async def reconcile(session,dest,names,receipt):
         return "unrecorded"
     result=await audit(session,dest,names,baseline)
     return result.get("status","unverified")
+
+def group_keys(brief):
+    """Only explicit parenthesized key lists paired with an aggregation request."""
+    if not re.search(r"\b(?:net|sum|sums|totals?|aggregate)\b",brief,re.I):
+        return []
+    lists=re.findall(r"\b(?:per|by|for each)\s*\(([^()\n]{1,180})\)",brief,re.I)
+    if len(lists)!=1:
+        return []
+    keys=[s.strip().strip('`') for s in lists[0].split(",")]
+    if not 1<=len(keys)<=4 or len(set(keys))!=len(keys) or not all(
+            re.fullmatch(r"[\w][\w .-]{0,48}",k) for k in keys):
+        return []
+    return keys
+
+async def aggregate(session,root,dest):
+    keys=group_keys(session.instruction)
+    if not keys or not dest or not root or root=="/" or (session.time_left() or 0)<180:
+        return ""
+    code=Path(__file__).with_name("grouped_preview.py").read_text(encoding="utf8")
+    r=await session.exec(shlex.join(["python3","-I","-c",code,root,dest,*keys]),timeout_sec=12)
+    if r.get("exit_code")!=0 or r.get("truncated") or r.get("timed_out"):
+        return ""
+    out=r["output"].strip()
+    data=json.loads(out)
+    if (not isinstance(data,dict) or data.get("keys")!=keys or not data.get("groups")
+            or not data.get("totals") or len(out.encode())>3200):
+        return ""
+    return out
+
+async def finish(session,dest,names,answer):
+    """A success message must not stand in for an absent or corrupt output."""
+    if not names or not dest:
+        return answer
+    left=session.time_left()
+    if left is not None and left<26:
+        return "Incomplete verification. There was too little time to reopen the requested ZIP."
+    state=await audit(session,dest,names)
+    if state.get("incomplete"):
+        return "Incomplete delivery. No ZIP was saved. Check the required files: "+json.dumps(
+            list(state.get("review",{})),ensure_ascii=True)[:750]
+    if not (state.get("archive") and sorted(state.get("members",{}))==sorted(names)):
+        return "Incomplete verification. The requested ZIP did not pass the final readback."
+    return answer
