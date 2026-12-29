@@ -44,6 +44,7 @@ import time
 from typing import Any
 
 import taskbridge
+import delivery_plan
 
 HERE = pathlib.Path(__file__).resolve().parent
 # npm ci, from package-lock.json
@@ -147,9 +148,9 @@ def referenced_tools(instruction: str) -> dict[str, str]:
   return dict.fromkeys(list(dict.fromkeys(mentions))[:12], "direct")
 
 
-def task_guidance(session: taskbridge.Session) -> str:
+def task_guidance(session: taskbridge.Session, workdir=None) -> str:
   """Follow the requested output contract and distinguish a call from its data."""
-  prompt = NOTE.format(workdir=session.workdir)
+  prompt = NOTE.format(workdir=workdir or session.workdir)
   if session.mcp_servers:
     prompt += (
         " For facts supplied by an MCP tool, invoke the tool first and wait for"
@@ -343,6 +344,23 @@ async def solve(session: taskbridge.Session) -> str:
           configure, agent_dir, relay, session, env
       )
       advice = archive_guidance(session.instruction)
+      dest, names = "", []
+      if advice and (session.time_left() is None or session.time_left() > 60):
+        try:
+          root, dest, names, note = await delivery_plan.prepare(session)
+          env["TASK_WORKDIR"] = root
+          env["PLE_ZIP_DEST"] = dest
+          advice += note
+        except (taskbridge.TaskError, OSError, ValueError, KeyError):
+          await session.log("No automatic ZIP destination available.")
+      if re.search(r"(?i)\.xlsx\b", session.instruction):
+        env["PLE_BOOK_TOOL"] = "yes"
+        advice += (
+            " Use the workbook tool first to inspect each existing template and its headers."
+            " Use it again to fill all required rows with supported values, retaining the template."
+            " Never write text to a binary file. Excel files must be real workbooks."
+            " Use Python in the task container for layouts the workbook tool cannot handle."
+        )
       env["PLE_PACKER_DIR"] = str(HERE)
       env['PLE_ZIP_TOOL'] = 'yes' if advice else 'no'
       argv = [
@@ -364,7 +382,7 @@ async def solve(session: taskbridge.Session) -> str:
           "--thinking",
           THINKING,
           "--append-system-prompt",
-          task_guidance(session) + advice,
+          task_guidance(session, env["TASK_WORKDIR"]) + advice,
       ]
       run = Run(session, model)
       # Share the process's useful window, excluding taskbridge's shutdown reserve.
@@ -382,6 +400,12 @@ async def solve(session: taskbridge.Session) -> str:
           stop_before_sec=STOP_BEFORE_SEC,
           log_prefix="pi: ",
       )
+      if run.replies and dest and names and done.code == 0:
+        try:
+          if await delivery_plan.rescue(session, dest, names):
+            await session.log("Bundled the newly staged files after a clean exit. Structure verified only.")
+        except (taskbridge.TaskError, OSError, ValueError):
+          await session.log("No fallback archive created.")
   if not run.replies:
     raise RuntimeError(
         f"pi exited with {done.code} before the model answered:"

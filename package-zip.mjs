@@ -6,7 +6,8 @@ function quote(text) {
   return "'" + text.replaceAll("'", "'\\''") + "'";
 }
 
-export function zipTool(run, source, cwd) {
+import {posix} from "node:path";
+export function zipTool(run, source, cwd, requiredPath = "") {
   return {
     name: "package_zip", label: "Package and verify ZIP",
     description: "Create a ZIP from existing files in one directory and verify all bytes by reopening it. Supply the directory, full output ZIP path, and exact filenames without paths. Do not include extra files.",
@@ -22,6 +23,9 @@ export function zipTool(run, source, cwd) {
       if (!Array.isArray(filenames) || !filenames.length || filenames.length > 200 ||
           filenames.some(n=>typeof n !== "string" || n.length > 255 || /[\\/]/.test(n))) {
         throw new Error("Supply 1 to 200 root filenames, without directory names.");
+      }
+      if (requiredPath && posix.resolve(cwd, output_zip) !== requiredPath) {
+        throw new Error("The requested final archive must be written to " + requiredPath);
       }
       const args = [source_dir, output_zip, ...filenames].map(quote).join(" ");
       const command = "cd "+quote(cwd)+" || exit 1\npython3 -I -c "+quote(source)+" --receipt -- "+args;

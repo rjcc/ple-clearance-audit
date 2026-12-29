@@ -26,6 +26,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import {readFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
+import {bookTool, textWrites} from './workbook-tool.mjs';
 import {zipTool} from './package-zip.mjs';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
@@ -169,7 +170,7 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 		if (r.truncated) throw new Error(`${p} is ${r.size} bytes, over the 10 MB a read returns; use bash on it`);
 		return Buffer.from(r.content_b64 ?? "", "base64");
 	};
-	const writeOp = writes.write;
+	const writeOp = textWrites(writes.write);
 	// No separate access check: readOp and writeOp report a missing or unwritable file, one round trip fewer.
 	const access = async () => {};
 	// tslint:disable-next-line:no-any
@@ -177,12 +178,19 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 
 	// Experimental exact decimal arithmetic with a receipt. No relay access.
 	register(receiptTool);
+	if (process.env.PLE_BOOK_TOOL === "yes") {
+		const code = readFileSync(path.join(process.env.PLE_PACKER_DIR!, "workbook.py"), "utf8");
+		register(bookTool((command: string) => {
+			const limit = commandWindow(100, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+			return relay("exec", { command, timeout_sec: limit });
+		}, code, WORKDIR));
+	}
 	if (process.env.PLE_ZIP_TOOL === "yes") {
 		const packer = readFileSync(path.join(process.env.PLE_PACKER_DIR!, "package_guard.py"), "utf8");
 		register(zipTool((command: string) => {
 			const limit = commandWindow(120, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
 			return relay("exec", { command, timeout_sec: limit });
-		}, packer, WORKDIR));
+		}, packer, WORKDIR, process.env.PLE_ZIP_DEST || ""));
 	}
 
 	register(

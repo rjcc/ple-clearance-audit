@@ -1,0 +1,90 @@
+"""Read one JSON object from stdin. Requires openpyxl.
+
+Inspect: {"template":"input.xlsx","sheet":"Data"}
+Write: add "output":"new.xlsx","start_row":2,"start_column":1,"rows":[["ID",null,3]].
+The active sheet and column 1 are defaults. Null skips cells. Strings are literal.
+Supply all edits on each write. A fresh template copy replaces the previous output
+only after readback. Use a separate destination. This does not recalculate formulas.
+"""
+import json
+import math
+import os
+from pathlib import Path
+import sys
+import tempfile
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def run(req):
+    source = Path(req["template"])
+    check(source.suffix.lower() == ".xlsx" and source.is_file(), "need existing xlsx")
+    rows, dest = req.get("rows", []), req.get("output")
+    book = load_workbook(source)
+    sheet = book[req["sheet"]] if req.get("sheet") is not None else book.active
+    check(sheet in book.worksheets, "choose a worksheet")
+    if dest in (None, ""):
+        check(rows == [], "output required for rows")
+        preview = [{get_column_letter(c.column): str(c.value)[:48] for c in row
+                    if c.value is not None} for row in sheet.iter_rows(max_row=4, max_col=20)]
+        return dict(sheets=book.sheetnames[:24], count=len(book.sheetnames),
+                    sheet=sheet.title, headers=preview)
+    out = Path(dest)
+    check(out.suffix.lower() == ".xlsx" and not out.is_symlink(), "need xlsx destination")
+    check(not out.exists() or not source.samefile(out), "cannot overwrite template")
+    r, c = req.get("start_row"), req.get("start_column", 1)
+    check(type(r) is int and 1 <= r <= 1048576 and type(c) is int and 1 <= c <= 16384,
+          "need positive Excel coordinates")
+    check(isinstance(rows, list) and rows and r+len(rows)-1 <= 1048576, "invalid rows")
+    edits = {}
+    for i, row in enumerate(rows, r):
+        check(isinstance(row, list) and row and c+len(row)-1 <= 16384, "invalid row")
+        for j, val in enumerate(row, c):
+            if val is None:
+                continue
+            check(type(val) in (str, bool, int, float), "need JSON scalars")
+            if isinstance(val, str):
+                check(val.strip() and len(val) <= 32767, "use null to skip blank text")
+            if isinstance(val, float):
+                check(math.isfinite(val), "nonfinite number")
+            cell = sheet.cell(i, j)
+            check(cell.data_type != "f", f"protected formula {cell.coordinate}")
+            cell.value = val
+            if isinstance(val, str):
+                cell.data_type = "s"
+            edits[cell.coordinate] = val
+    check(edits, "no changes supplied")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=out.parent, suffix=".xlsx")
+    os.close(fd)
+    try:
+        book.save(name)
+        verify = load_workbook(name)
+        check(verify.sheetnames == book.sheetnames, "sheet list changed")
+        saved = verify[sheet.title]
+        for addr, expected in edits.items():
+            cell = saved[addr]
+            check(cell.value == expected and cell.data_type != "f"
+                  and (not isinstance(expected, str) or cell.data_type == "s"),
+                  f"readback failed at {addr}")
+        verify.close()
+        os.replace(name, out)
+    finally:
+        Path(name).unlink(missing_ok=True)
+    return dict(sheet=sheet.title, verified=len(edits), bytes=out.stat().st_size,
+                first=next(iter(edits)), last=next(reversed(edits)))
+
+
+if __name__ == "__main__":
+    try:
+        request = sys.stdin.buffer.read(2000001)
+        check(len(request) <= 2000000, "request exceeds 2 MB")
+        print(json.dumps(run(json.loads(request)), ensure_ascii=False))
+    except Exception as error:
+        print(json.dumps({"error": str(error)[:240]}))
+        sys.exit(1)

@@ -120,7 +120,7 @@ def validate(name, data):
         require(meaningful(data.decode("utf-8-sig")), "empty document or placeholder")
 
 
-def package(stage, output, names, *, receipt=False):
+def package(stage, output, names, *, receipt=False, exclusive=False):
     stage, output = Path(stage), Path(output)
     names = list(names)
     require(names and len(set(map(key, names))) == len(names), "missing or duplicate names")
@@ -166,7 +166,13 @@ def package(stage, output, names, *, receipt=False):
                         remaining -= len(name.encode()) + len(data)
                     except UnicodeDecodeError:
                         pass
-        os.replace(temp, output)
+        if exclusive:
+            if os.name == "nt":
+                os.rename(temp, output)  # On Windows rename refuses an existing file.
+            else:
+                os.link(temp, output)
+        else:
+            os.replace(temp, output)
     finally:
         Path(temp).unlink(missing_ok=True)
     sizes = {name: len(data) for name, data in files.items()}
@@ -175,12 +181,13 @@ def package(stage, output, names, *, receipt=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--exclusive", action="store_true")
     parser.add_argument("--receipt", action="store_true")
     parser.add_argument("stage")
     parser.add_argument("output")
     parser.add_argument("names", nargs="+")
     args = parser.parse_args()
     try:
-        print(json.dumps(package(args.stage, args.output, args.names, receipt=args.receipt)))
+        print(json.dumps(package(args.stage, args.output, args.names, receipt=args.receipt, exclusive=args.exclusive)))
     except (ValueError, OSError, BadZipFile, RuntimeError, NotImplementedError) as exc:
         parser.error(str(exc))
