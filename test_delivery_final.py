@@ -61,3 +61,12 @@ class FinalCheck(unittest.TestCase):
         self.assertEqual(result["totals"],{"size":"0"})
         self.assertEqual({tuple(g["id"]):g["sums"]["size"] for g in result["groups"]},
                          {("A","01"):"5", ("A","02"):"-5"})
+
+    def test_only_unique_terminal_literal(self):
+        from delivery_plan import literal_ack
+        self.assertEqual(literal_ack("Check every item. Reply with exactly the word Sent_35."),"Sent_35")
+        self.assertEqual(literal_ack("Reply with exactly the word ACK"),"ACK")
+        for s in ["Do not reply with exactly the word ACK.", "Reply with exactly the word ACK. Then continue.",
+                  "Reply with exactly the word A. Reply with exactly the word B.",
+                  "Reply with exactly the word <link>.", "Perform the required task."]:
+            self.assertEqual(literal_ack(s),"")

@@ -1,7 +1,7 @@
-name: Repeat the same three live reports with protected identifier columns
+name: Verify report content and model-generated final acknowledgements
 on:
   push:
-    branches: [protect-report-identifiers-test]
+    branches: [verified-report-handoff-test]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 37
     env:
-      REV: bb95eb0a5a9935ee9d9d9c85692d23f93eaa56d9
+      REV: d08b3e5afccd3c724791831343888049ace1a049
       VARIANT: ${{ matrix.mode }}
       MODEL: Qwen3-4B
     steps:
