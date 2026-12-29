@@ -79,6 +79,21 @@ if r.get("measured") is True:
 meta=json.loads(Path("../entry/artifacts/manifest.json").read_bytes())["tasks"]["foundation-strategy"]
 print("Number of captured deliverables:",len(meta.get("files",{})))
 assert r.get("measured") is True
+# Summarize structural failure modes without publishing task data, model text or paths.
+try:
+    trace=json.loads(Path("../entry/artifacts/foundation-strategy/trajectory.json").read_bytes())
+    steps=trace.get("steps") or []
+    calls=[t for step in steps for t in (step.get("tool_calls") or [])]
+    outcomes=[str(t.get("content", "")) for step in steps for t in ((step.get("observation") or {}).get("results") or [])]
+    print("Steps:",len(steps))
+    for kind in ["read_file", "write_file", "exec"]:
+        print(kind, sum(c.get("function_name")==kind for c in calls))
+    print("Invalid binary file seen:",any("File is not a zip file" in x for x in outcomes))
+    print("Unavailable workbook library:",any("No module named 'openpyxl'" in x for x in outcomes))
+    print("Empty archive warnings:",sum("zip file empty" in x for x in outcomes))
+    print("Verified workbook writes:",sum('"verified":' in x and '"sheet":' in x and '"bytes":' in x for x in outcomes))
+except Exception:
+    print("Aggregate trajectory diagnostics unavailable")
 PY
 test "$kitrc" = 0
 uv run --with-requirements ../entry/requirements.txt python ../source/review_export.py ../entry ../review.json >> ../private-run.log 2>&1

@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 345
     runs-on: ubuntu-24.04
     env:
-      REV: afc55f228988f4b8adf20909070eea00b1e0daed
+      REV: 2b2942185662b557e4888191f5ea579c6ca3e64b
       MODEL: Qwen3-4B
     steps:
       - name: Prepare pinned harness, kit and Harbor
