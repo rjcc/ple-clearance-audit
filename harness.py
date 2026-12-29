@@ -361,7 +361,10 @@ async def solve(session: taskbridge.Session) -> str:
       if re.search(r"(?i)\.xlsx\b", session.instruction):
         env["PLE_BOOK_TOOL"] = "yes"
         advice += (
-            " Use the workbook tool first to inspect each existing template and its headers."
+            " Read the supplied data and governing documents before drafting. A file listing is not evidence."
+            " Use the workbook tool to inspect templates and instructions. Compute each record from its sources."
+            " For many rows use a script keyed by header names. Check for missing fields, duplicated content,"
+            " shifted columns and unsupported references. Resolve any ZIP review warnings before reporting success."
             " For named cell addresses choose cells with one address and value per edit."
             " For tabular data fill rows in column order. Check the values read back against the brief."
             " Never write text to a binary file. Excel files must be real workbooks."

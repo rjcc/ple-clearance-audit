@@ -43,7 +43,11 @@ export function deliveryTools(cwd, target, names, firstArchive) {
         launched=true;
         try {
           const receipt=await firstArchive.execute(id,{source_dir:folder,output_zip:target,filenames:names},rest[0]);
-          return {...res,content:[...res.content,{type:"text",text:"All requested files were staged. A first ZIP was saved and reopened. Confirm its contents against the brief. If you edit any member, run package_zip again."},...receipt.content]};
+          const flagged=Object.keys(receipt.details?.review || {}).length>0;
+          const statusText=flagged
+            ? "The archive is a draft. Read the content warnings before the final reply."
+            : "All requested files were staged. A first ZIP was saved and reopened. Confirm its contents against the brief. If you edit any member, run package_zip again.";
+          return {...res,content:[...res.content,{type:"text",text:statusText},...receipt.content]};
         } catch(error) {
           return {...res,content:[...res.content,{type:"text",text:"File saved. Automatic ZIP creation was not confirmed. Inspect the archive, resolve any errors, then use package_zip explicitly. "+String(error.message||error).slice(-350)}]};
         }

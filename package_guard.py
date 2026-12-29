@@ -45,20 +45,72 @@ def rich_text(node):
     return "".join(t.text or "" for t in node.findall("{*}t") + node.findall("{*}r/{*}t"))
 
 
-def populated_cell(cell, strings):
-    if (cell.findtext("{*}f") or "").strip():
-        return True
+def cell_text(cell, strings):
+    formula = (cell.findtext("{*}f") or "").strip()
+    if formula:
+        return "=" + formula
     inline = cell.find("{*}is")
     if inline is not None:
-        return meaningful(rich_text(inline))
+        return rich_text(inline).strip()
     value = (cell.findtext("{*}v") or "").strip()
     if value and cell.get("t") == "s":
         require(value.isdecimal() and int(value) < len(strings), "bad shared string index")
-        value = strings[int(value)]
-    return meaningful(value)
+        value = strings[int(value)].strip()
+    return value
 
 
-def office(data, spreadsheet):
+def populated_cell(cell, strings):
+    return meaningful(cell_text(cell, strings))
+
+
+def table_warnings(root, strings):
+    """Advisories for rectangular exports. Never reject legitimate uniform data."""
+    rows = []
+    for row in root.iterfind("{*}sheetData/{*}row"):
+        record = {}
+        for cell in row.iterfind("{*}c"):
+            addr = re.fullmatch(r"([A-Z]{1,3})[1-9][0-9]*", cell.get("r", ""))
+            if not addr:
+                return []
+            value = cell_text(cell, strings)
+            if meaningful(value):
+                record[addr[1]] = value
+        if record:
+            rows.append(record)
+        if len(rows) > 513 or len(record) > 128:
+            return []  # avoid drawing conclusions from a partial table
+    if len(rows) < 5:
+        return []
+    header, *data = rows
+    cols = list(header)
+    if (len(cols) < 3 or len(set(header.values())) != len(cols)
+            or not all(cols[0] in row and row.keys() <= header.keys() for row in data)):
+        return []
+    warnings = []
+    blank = [c for c in cols if all(c not in row for row in data)]
+    if blank:
+        warnings.append("No data in headed columns " + ", ".join(blank[:10]) +
+                        f" across {len(data)} rows. Check required fields.")
+    payload = {tuple(row.get(c) for c in cols[1:]) for row in data}
+    if len(payload) == 1 and len({row[cols[0]] for row in data}) > 1:
+        warnings.append(f"All {len(data)} rows repeat the same values outside column {cols[0]}. "
+                        "Check each record against its own source.")
+    numeric_text = [c for c in cols[1:] if all(
+        re.fullmatch(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)", row.get(c, "")) for row in data)]
+    if len(numeric_text) >= 2:
+        # Excel string cells can look identical to numbers. Preserve identifiers as text.
+        string_cols = set(numeric_text)
+        for row in root.iterfind("{*}sheetData/{*}row"):
+            for cell in row.iterfind("{*}c"):
+                if cell.get("t", "n") not in ("s", "inlineStr", "str"):
+                    string_cols.discard(cell.get("r", "").rstrip("0123456789"))
+        if len(string_cols) >= 2:
+            warnings.append("Numeric-looking data stored entirely as text in columns " +
+                            ", ".join(sorted(string_cols)[:10]) + ". Verify types and units.")
+    return warnings
+
+
+def office(data, spreadsheet, warnings=None):
     with ZipFile(io.BytesIO(data)) as z:
         seen = set()
         for f in z.infolist():
@@ -86,21 +138,23 @@ def office(data, spreadsheet):
         strings = [rich_text(s) for s in doc(part(table)).findall("{*}si")] if (
             table and part(table) in z.namelist()) else []
         populated = False
-        for sheet in sheets:
+        for index, sheet in enumerate(sheets, 1):
             rid = next((v for k, v in sheet.items() if k.endswith("}id")), None)
             path = refs.get(rid)
             require(rid and path and sheet.get("name"), "missing sheet reference")
             root = doc(part(path))
+            if warnings is not None and len(warnings) < 12:
+                warnings.extend(f"Sheet {index}. {msg}" for msg in table_warnings(root, strings))
             for cell in root.iterfind("{*}sheetData/{*}row/{*}c"):
                 populated |= populated_cell(cell, strings)
         require(populated, "workbook has no populated worksheets")
 
 
-def validate(name, data):
+def validate(name, data, warnings=None):
     ext = Path(name).suffix.lower()
     require(data.strip(), f"{name} is empty")
     if ext in {".xlsx", ".docx"}:
-        office(data, ext == ".xlsx")
+        office(data, ext == ".xlsx", warnings)
     elif ext == ".pdf":
         require(data.startswith(b"%PDF-") and b"startxref" in data
                 and data.rstrip().endswith(b"%%EOF"), "invalid PDF envelope")
@@ -117,7 +171,11 @@ def validate(name, data):
         require(value not in (None, [], {}) and (not isinstance(value, str)
                 or meaningful(value)), "empty JSON or placeholder")
     elif ext in {".md", ".txt", ".markdown"}:
-        require(meaningful(data.decode("utf-8-sig")), "empty document or placeholder")
+        text = data.decode("utf-8-sig")
+        require(meaningful(text), "empty document or placeholder")
+        if (warnings is not None and re.search(r"(?:^|[ _.-])matrix(?:[ _.-]|$)", name, re.I)
+                and not re.search(r"\d|[|].+[|]|\t.*\t", text)):
+            warnings.append("No digits or tabular rows in the matrix. Check item coverage, calculations and comparisons.")
 
 
 def package(stage, output, names, *, receipt=False, exclusive=False):
@@ -127,7 +185,7 @@ def package(stage, output, names, *, receipt=False, exclusive=False):
     require(output.suffix.lower() == ".zip", "expected .zip output")
     require(not any(p.is_symlink() for p in (stage, *stage.parents, output, *output.parents)),
             "linked staging or output path")
-    files, identities = {}, set()
+    files, identities, reviews = {}, set(), {}
     for name in names:
         leaf(name)
         src = stage / name
@@ -140,7 +198,10 @@ def package(stage, output, names, *, receipt=False, exclusive=False):
             require(os.path.samestat(info, os.fstat(stream.fileno())), "source changed")
             files[name] = stream.read()
         try:
-            validate(name, files[name])
+            issues = [] if receipt and len(reviews) < 12 else None
+            validate(name, files[name], issues)
+            if issues:
+                reviews[name] = issues[:12]
         except (ValueError, BadZipFile, KeyError, ET.ParseError) as exc:
             raise ValueError(f"{name}: {exc}") from exc
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -176,7 +237,12 @@ def package(stage, output, names, *, receipt=False, exclusive=False):
     finally:
         Path(temp).unlink(missing_ok=True)
     sizes = {name: len(data) for name, data in files.items()}
-    return {"sizes": sizes, "readback": preview} if receipt else sizes
+    if not receipt:
+        return sizes
+    meta = {"sizes": sizes, "readback": preview}
+    if reviews:
+        meta["review"] = reviews
+    return meta
 
 
 if __name__ == "__main__":
