@@ -86,6 +86,9 @@ try:
     calls=[t for step in steps for t in (step.get("tool_calls") or [])]
     outcomes=[str(t.get("content", "")) for step in steps for t in ((step.get("observation") or {}).get("results") or [])]
     print("Steps:",len(steps))
+    print("Source previews:",sum("distinct pairs in the first two columns" in x for x in outcomes))
+    print("Write checks triggered:",sum("Check the source." in x for x in outcomes))
+    print("Repaired staged archive:",any('"status": "refreshed"' in x for x in outcomes))
     for kind in ["read_file", "write_file", "exec"]:
         print(kind, sum(c.get("function_name")==kind for c in calls))
     print("Invalid binary file seen:",any("File is not a zip file" in x for x in outcomes))
@@ -94,6 +97,26 @@ try:
     print("Verified workbook writes:",sum('"verified":' in x and '"sheet":' in x and '"bytes":' in x for x in outcomes))
 except Exception:
     print("Aggregate trajectory diagnostics unavailable")
+PY
+python3 - <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+import sys
+sys.path.insert(0,str(Path("../source").resolve()))
+from package_guard import validate
+matches=list(Path("../entry/artifacts/foundation-strategy/files").rglob("submission.zip"))
+if len(matches)==1:
+    try:
+        n=0
+        with ZipFile(matches[0]) as z:
+            if sum(x.file_size for x in z.infolist())>128*1024**2:raise ValueError
+            for path in z.namelist():
+                warnings=[]
+                validate(path,z.read(path),warnings)
+                n+=len(warnings)
+        print("Preflight advisories:",n)
+    except Exception:
+        print("Archive needs private review.")
 PY
 test "$kitrc" = 0
 uv run --with-requirements ../entry/requirements.txt python ../source/review_export.py ../entry ../review.json >> ../private-run.log 2>&1

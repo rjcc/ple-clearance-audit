@@ -1,7 +1,7 @@
-name: One foundation rerun with verified Excel templates
+name: One foundation trial with source previews and keyed workbooks
 on:
   push:
-    branches: [foundation-recheck]
+    branches: [foundation-keyed-trial]
 permissions:
   contents: read
 concurrency:
@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 345
     runs-on: ubuntu-24.04
     env:
-      REV: 063c12f4c4b5530d65324afb6a0e7e3ca841c2ea
+      REV: 75e76a084cd4c3de5186235424ba0c26a8075f0c
       MODEL: Qwen3-4B
     steps:
       - name: Prepare pinned harness, kit and Harbor
@@ -24,9 +24,9 @@ jobs:
           git clone -q https://github.com/google-research/ple.git ple
           git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
           mkdir staging-check
-          git -C source archive "$REV" -- stage.mjs task-tools.ts harness.py | tar -xf - -C staging-check
+          git -C source archive "$REV" -- stage.mjs task-tools.ts harness.py package-zip.mjs package_guard.py workbook.py archive_review.py source_preview.py delivery_plan.py | tar -xf - -C staging-check
           cp source/test-stage.mjs staging-check/
-          (cd staging-check && node --test test-stage.mjs && python3 -m py_compile harness.py)
+          (cd staging-check && node --test test-stage.mjs && python3 -m py_compile *.py)
           python3 -m pip install --user uv
           export PATH="$HOME/.local/bin:$PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -36,7 +36,7 @@ jobs:
       - name: Download only the gated task on the transient runner
         working-directory: ple
         env:
-          HF_TOKEN: ${{ secrets.PLE_DATASET_READ_RECHECK }}
+          HF_TOKEN: ${{ secrets.PLE_DATASET_READ_KEYED }}
         run: |
           test -n "$HF_TOKEN" || { echo "Missing temporary read secret"; exit 1; }
           uv run --frozen python - <<'PY'
@@ -45,9 +45,10 @@ jobs:
           from eval.run import resolve_tasks, tasks_record
           k = 'foundation-strategy'
           try:
-              found = resolve_tasks([k], None, {'HF_TOKEN':os.environ['HF_TOKEN']})
+              pin=('google/physical-engineerings-last-exam','a10b6d1b56534e2b029615b9df903e13d0a20ad7')
+              found = resolve_tasks([k], None, {'HF_TOKEN':os.environ['HF_TOKEN']}, pin=pin)
               record = tasks_record(found, None)
-              assert record['tasks_repo']=='google/physical-engineerings-last-exam'
+              assert (record['tasks_repo'],record['tasks_revision'])==pin
               Path('../task-root').write_text(str(found[k].parent.resolve()))
               Path('../dataset-revision').write_text(record['tasks_revision'])
               print('Fetched the official task at',record['tasks_revision'])
@@ -64,8 +65,9 @@ jobs:
         if: always() && !cancelled()
         run: |
           set -euo pipefail
+          python3 -I source/retain_verifier.py || echo "Private verifier details unavailable."
           files=()
-          for f in dataset-revision review.json private-run.log entry/artifacts results/results.json results/export.json; do
+          for f in dataset-revision review.json private-run.log entry/artifacts results/results.json results/export.json private-verifier; do
             if test -e "$f"; then files+=("$f"); fi
           done
           if [ "${#files[@]}" -eq 0 ]; then exit 0; fi
@@ -73,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && !cancelled()
         with:
-          name: sealed-foundation-recheck
+          name: sealed-foundation-keyed
           path: result.cms
           retention-days: 3
           if-no-files-found: ignore
