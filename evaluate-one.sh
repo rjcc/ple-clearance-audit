@@ -63,6 +63,24 @@ if ! test -f ../entry/artifacts/manifest.json; then
   echo 'No measured export. Full details are in the private review bundle.'
   exit 1
 fi
-uv run python -m kit artifacts ../entry --json > ../review.json
-uv run --with-requirements ../entry/requirements.txt python ../source/review_export.py ../entry ../review.json
+set +e
+uv run python -m kit artifacts ../entry --json > ../review.json 2>> ../private-run.log
+kitrc=$?
+set -e
+python3 - <<'PY'
+from pathlib import Path
+import json
+result=json.loads(Path("../results/results.json").read_bytes())["tasks"]
+assert len(result)==1 and result[0]["id"]=="foundation-strategy"
+r=result[0]
+print("Trial measured:", r.get("measured") is True)
+if r.get("measured") is True:
+    print("Local score:",float(r['score']))
+meta=json.loads(Path("../entry/artifacts/manifest.json").read_bytes())["tasks"]["foundation-strategy"]
+print("Number of captured deliverables:",len(meta.get("files",{})))
+assert r.get("measured") is True
+PY
+test "$kitrc" = 0
+uv run --with-requirements ../entry/requirements.txt python ../source/review_export.py ../entry ../review.json >> ../private-run.log 2>&1
+echo "Required six-member ZIP passed the independent structural check."
 test "$rc" = 0

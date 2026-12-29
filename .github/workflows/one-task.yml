@@ -1,7 +1,7 @@
-name: Single-task foundation evaluation
+name: One foundation rerun with verified Excel templates
 on:
   push:
-    branches: [foundation-run]
+    branches: [foundation-recheck]
 permissions:
   contents: read
 concurrency:
@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 345
     runs-on: ubuntu-24.04
     env:
-      REV: 41235261a1216bdf271e9ee5cab952b59ac61270
+      REV: afc55f228988f4b8adf20909070eea00b1e0daed
       MODEL: Qwen3-4B
     steps:
       - name: Prepare pinned harness, kit and Harbor
@@ -32,7 +32,7 @@ jobs:
       - name: Download only the gated task on the transient runner
         working-directory: ple
         env:
-          HF_TOKEN: ${{ secrets.PLE_DATASET_READ_ONCE }}
+          HF_TOKEN: ${{ secrets.PLE_DATASET_READ_RECHECK }}
         run: |
           test -n "$HF_TOKEN" || { echo "Missing temporary read secret"; exit 1; }
           uv run --frozen python - <<'PY'
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && !cancelled()
         with:
-          name: sealed-foundation-result
+          name: sealed-foundation-recheck
           path: result.cms
           retention-days: 3
           if-no-files-found: ignore
