@@ -1,0 +1,45 @@
+name: Check offline evaluation environment without credentials
+on:
+  push:
+    branches: [foundation-preflight]
+    paths: ['.github/workflows/one-task.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ple-single-foundation
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    env:
+      REV: 41235261a1216bdf271e9ee5cab952b59ac61270
+      MODEL: Qwen3-4B
+    steps:
+      - name: Prepare pinned harness, kit and Harbor
+        run: |
+          git clone -q https://github.com/rjcc/ple-clearance-audit.git source
+          git -C source checkout --detach "$GITHUB_SHA"
+          git -C source cat-file -e "$REV^{commit}"
+          git clone -q https://github.com/google-research/ple.git ple
+          git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+          python3 -m pip install --user uv
+          export PATH="$HOME/.local/bin:$PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          uv tool install harbor==0.20.0 --with websockets --python 3.12
+          cd ple
+          uv sync
+      - name: Check runner environment and the empty-task rejection
+        run: |
+          echo "Run triggered by: $GITHUB_ACTOR"
+          bash -n source/evaluate-one.sh
+          git -C source show "$REV:package_guard.py" > source/package_guard.py
+          git -C source worktree add --detach ../reference 1d04b5c5b6c3aaee46f81683939be5dfc9a80082
+          openssl x509 -in source/recipient.pem -noout -subject
+          cd ple
+          uv run --frozen python -c "from eval.run import resolve_tasks, tasks_record, preflight; preflight()"
+          uv run --frozen python -m kit artifacts ../reference --json > ../review.json
+          if uv run python ../source/review_export.py ../reference ../review.json >../check.log 2>&1; then exit 1; fi
+          grep -F "foundation export missing, edited or unusable" ../check.log
+          df -h .
+          free -h
