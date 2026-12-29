@@ -72,6 +72,11 @@ with zipfile.ZipFile(fn) as z:
     print('verified all three files')
 """
 
+if os.environ.get("VARIANT")=="alternate":
+    SEED=SEED.replace('East,M1,10','East,M1,-3').replace('West,M2,-10','West,M2,3').replace('East,M2,-2','East,M2,7').replace('West,M1,1','West,M1,-3')
+    VERIFY=VERIFY.replace("('East','M1'):6,('East','M2'):0,('West','M1'):10,('West','M2'):-7","('East','M1'):-7,('East','M2'):9,('West','M1'):6,('West','M2'):6")
+    PROMPT,SEED,VERIFY=[s.replace("East","Bay").replace("West","Port").replace("M1","L3").replace("M2","L9") for s in (PROMPT,SEED,VERIFY)]
+
 class DeliveryTrial(check.Checker):
     async def _serve(self, sub, image, rt):
         async with self._running(sub, image, rt) as run:
@@ -85,6 +90,12 @@ class DeliveryTrial(check.Checker):
                 return rc, output.strip()
 
             assert (await python(SEED))[0] == 0
+            unchanged="""from pathlib import Path
+import hashlib
+root=Path('/app/north')
+print([hashlib.sha256((root/n).read_bytes()).hexdigest() for n in ['report.xlsx','contract.md','readings.csv']])"""
+            rc0,initial=await python(unchanged)
+            assert rc0==0 and initial
             # Explicit time budget for the synthetic experiment only.
             assert relay.agent_timeout_sec==1500
             remaining=relay.deadline-time.monotonic() if relay.deadline else relay.agent_timeout_sec
@@ -93,9 +104,11 @@ class DeliveryTrial(check.Checker):
             start = time.monotonic()
             result = await relay.run(ws, PROMPT)
             rc, verdict = await python(VERIFY)
+            originals=await python(unchanged)==(0,initial)
+            print("Synthetic input files unchanged:",originals)
             _, inventory = await python("from pathlib import Path; print(sorted(str(x.relative_to('/app/north')) for x in Path('/app/north').rglob('*') if x.is_file())[:12])")
             print("Synthetic files after trial:",inventory[:400])
-            package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified all three files"]
+            package_ok = originals and rc == 0 and verdict.splitlines()[-1:] == ["verified all three files"]
             exact = result.final_message == 'done'
             print("SYNTHETIC TEMPLATE TO ZIP", json.dumps(dict(
                 status=result.status, package_ok=package_ok, exact_reply=exact,
