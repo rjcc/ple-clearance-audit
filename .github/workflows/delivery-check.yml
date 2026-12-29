@@ -1,7 +1,7 @@
-name: Compare short-file readback on the same measurements and check revised Pi
+name: Check explicitly quoted memo format with both Pi versions
 on:
   push:
-    branches: [readback-check]
+    branches: [quoted-text-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [kit, raw, control]
+        mode: [raw, control]
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     env:

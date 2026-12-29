@@ -13,7 +13,7 @@ import time
 sys.path.insert(0, str(Path.cwd()))
 from kit import check
 
-PROMPT = """Read /app/staged/movements.csv. Sum every signed units value, including returns. Create two files from scratch in /app/staged. Save counts.json with only two integer values in this format: {"lines": NUMBER_OF_DATA_ROWS, "net": SIGNED_SUM} and memo.md with the single line Net: N units. Replace N with the signed sum. Package just these two files at the root of /app/out/packet.zip with package_zip and verify them. Never include the input table or notes. Reply only with the word done."""
+PROMPT = """Read /app/staged/movements.csv. Sum every signed units value, including returns. Create two files from scratch in /app/staged. Save counts.json with only two integer values in this format: {"lines": NUMBER_OF_DATA_ROWS, "net": SIGNED_SUM} and memo.md with exactly the single line "Net: N units." including the final period but without the quotation marks. Replace N with the signed sum. Package just these two files at the root of /app/out/packet.zip with package_zip and verify them. Never include the input table or notes. Reply only with the word done."""
 SEED = """from pathlib import Path
 p=Path('/app/staged')
 p.mkdir()
@@ -55,7 +55,7 @@ class DeliveryTrial(check.Checker):
             rc, verdict = await python(VERIFY)
             package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified both members"]
             exact = result.final_message == 'done'
-            print("SYNTHETIC RAW TO ZIP", json.dumps(dict(
+            print("SYNTHETIC QUOTED TO ZIP", json.dumps(dict(
                 status=result.status, package_ok=package_ok, exact_reply=exact,
                 requests=result.requests, kinds=result.kinds,
                 duration_s=round(time.monotonic()-start, 1), revision=os.environ["REV"])))
