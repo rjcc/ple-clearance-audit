@@ -1,7 +1,7 @@
-name: Check workbook cell addresses, CSV totals and live local kit
+name: Holdout with negative balance and different workbook layout
 on:
   push:
-    branches: [named-cells-check]
+    branches: [negative-template-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [kit, template]
+        mode: [template]
     runs-on: ubuntu-24.04
     timeout-minutes: 34
     env:

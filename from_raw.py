@@ -15,42 +15,54 @@ from kit import check
 
 # Only this synthetic task image adds openpyxl. No competition image or grader is altered.
 check.TASK_IMAGE = 'local-template-check:1'
-PROMPT = """You are working in `/app/north`. Write the final deliverable to `/app/north/out/packet.zip`.
-Read the input movements.csv. Sum every signed units value, including returns.
-Use the supplied owner.xlsx template and preserve both sheets. In the active sheet put the text "Net" in A2 and the numeric sum in B2. Preserve the other cells. Save it as totals.xlsx in out. Write a JSON summary with only the integer fields lines (number of data rows) and net (the signed sum).
+PROMPT = """You are working in `/app/north`. Write the final deliverable to `/app/north/out/report.zip`.
+Read the input adjustments.csv. Sum every signed delta value, including returns.
+Use the supplied ledger.xlsx template and preserve both sheets. In the active sheet put the text "Change" in D6 and the numeric sum in E6. Preserve the other cells. Save it as balance.xlsx in out. Write a JSON summary with only the integer fields records (number of data rows) and balance (the signed sum).
 Put exactly these two files at the archive root:
-1. **`totals.xlsx`** completed owner template
-2. **`counts.json`** summary
+1. **`balance.xlsx`** completed ledger template
+2. **`audit.json`** summary
 Verify the archive. Reply with exactly the word done."""
 SEED = """from pathlib import Path
 from openpyxl import Workbook
 p=Path('/app/north')
 p.mkdir()
-(p / 'movements.csv').write_text('bin,units\\nA,17\\nB,-4\\nC,6\\n')
+(p / 'adjustments.csv').write_text('item,delta\\na,-8\\nb,0\\nc,3\\nd,-21\\ne,11\\n')
 (p / 'out').mkdir()
 w=Workbook()
-w.active.title='Inventory'
-w.active.append(['Line', 'Units', 'Check'])
-w.active['C2']='=2*B2'
-w.create_sheet('Source')['A1']='Retain this sheet.'
-w.save(p/'owner.xlsx')
+w.active.title='Adjustments'
+w.active['D5']='Entry'
+w.active['E5']='Delta'
+w.active['F5']='Check'
+w.active['F6']='=3*E6'
+w.create_sheet('Reference')['A1']='December.'
+w.save(p/'ledger.xlsx')
 """
 VERIFY = """import zipfile,json,csv,io
 from pathlib import Path
 from openpyxl import load_workbook
 p=Path('/app/north')
-file=p/'out/packet.zip'
+file=p/'out/report.zip'
 if not file.is_file(): raise SystemExit(10)
-with (p/'movements.csv').open() as f:
-    values=[int(row['units']) for row in csv.DictReader(f)]
-if values != [17,-4,6] or load_workbook(p/'owner.xlsx').active['B2'].value is not None: raise SystemExit(11)
+with (p/'adjustments.csv').open() as f:
+    values=[int(row['delta']) for row in csv.DictReader(f)]
+if values != [-8,0,3,-21,11] or load_workbook(p/'ledger.xlsx').active['E6'].value is not None: raise SystemExit(11)
 with zipfile.ZipFile(file) as z:
-    if sorted(z.namelist()) != ['counts.json','totals.xlsx'] or z.testzip() is not None: raise SystemExit(12)
-    body=json.loads(z.read('counts.json'))
-    if body != {'lines':len(values), 'net':sum(values)} or any(type(i)!=int for i in body.values()): raise SystemExit(13)
-    w=load_workbook(io.BytesIO(z.read('totals.xlsx')))
-    if w.sheetnames!=['Inventory','Source'] or w['Source']['A1'].value!='Retain this sheet.': raise SystemExit(14)
-    if [w.active[a].value for a in ['A2','B2','C2']]!=['Net',sum(values),'=2*B2']: raise SystemExit(15)
+    if sorted(z.namelist()) != ['audit.json','balance.xlsx'] or z.testzip() is not None: raise SystemExit(12)
+    def unique(items):
+        result=dict(items)
+        if len(result)!=len(items): raise SystemExit(16)
+        return result
+    body=json.loads(z.read('audit.json'), object_pairs_hook=unique)
+    if body != {'records':len(values), 'balance':sum(values)} or any(type(i)!=int for i in body.values()): raise SystemExit(13)
+    w=load_workbook(io.BytesIO(z.read('balance.xlsx')))
+    if w.sheetnames!=['Adjustments','Reference'] or w['Reference']['A1'].value!='December.': raise SystemExit(14)
+    if [w.active[a].value for a in ['D6','E6','F6']]!=['Change',sum(values),'=3*E6']: raise SystemExit(15)
+    def contents(wb):
+        return {(s.title,c.coordinate): (c.value,c.data_type) for s in wb for row in s for c in row if c.value is not None}
+    wanted={('Adjustments','D5'):('Entry','s'),('Adjustments','E5'):('Delta','s'),('Adjustments','F5'):('Check','s'),('Adjustments','F6'):('=3*E6','f'),('Reference','A1'):('December.','s')}
+    if contents(load_workbook(p/'ledger.xlsx'))!=wanted: raise SystemExit(17)
+    wanted.update({('Adjustments','D6'):('Change','s'),('Adjustments','E6'):(sum(values),'n')})
+    if contents(w)!=wanted: raise SystemExit(18)
     print('verified both members')
 """
 
@@ -77,10 +89,10 @@ class DeliveryTrial(check.Checker):
 import json
 from openpyxl import load_workbook
 p=Path('/app/north/out')
-if (p/'counts.json').is_file():print('Synthetic JSON:',(p/'counts.json').read_text()[:110], 'JSON correct:',json.loads((p/'counts.json').read_bytes())=={'lines':3,'net':19})
-if (p/'totals.xlsx').is_file():
-    w=load_workbook(p/'totals.xlsx')
-    print('Synthetic cells:',[w.active[a].value for a in ['A2','B2','C2']],'Workbook correct:',[w.active[a].value for a in ['A2','B2','C2']]==['Net',19,'=2*B2'])""")
+if (p/'audit.json').is_file():print('Synthetic JSON:',(p/'audit.json').read_text()[:110], 'JSON correct:',json.loads((p/'audit.json').read_bytes())=={'records':5,'balance':-15})
+if (p/'balance.xlsx').is_file():
+    w=load_workbook(p/'balance.xlsx')
+    print('Synthetic cells:',[w.active[a].value for a in ['D6','E6','F6']],'Workbook correct:',[w.active[a].value for a in ['D6','E6','F6']]==['Change',-15,'=3*E6'])""")
             print("Staged files:",repr(staged[:320]))
             _, inventory = await python("from pathlib import Path; print(sorted(str(x.relative_to('/app/north')) for x in Path('/app/north').rglob('*') if x.is_file())[:12])")
             print("Synthetic files after trial:",inventory[:400])
