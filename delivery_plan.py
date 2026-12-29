@@ -191,3 +191,11 @@ async def finish(session,dest,names,answer):
     if not (state.get("archive") and sorted(state.get("members",{}))==sorted(names)):
         return "Incomplete verification. The requested ZIP did not pass the final readback."
     return answer
+
+def literal_ack(brief):
+    """Return only a single explicit terminal word. Never inspect file excerpts."""
+    instructions=re.findall(r"(?i)\breply with exactly the word\b",brief)
+    if len(instructions)!=1:
+        return ""
+    m=re.search(r"(?i)(?:^|[.!?]\s+|\n)reply with exactly the word ([a-z][a-z0-9_-]{0,30})[.]?\s*\Z",brief)
+    return m[1] if m else ""

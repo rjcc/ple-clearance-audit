@@ -413,6 +413,10 @@ async def solve(session: taskbridge.Session) -> str:
       if (totals and len(names)==3 and len(json.loads(totals)["totals"])==1
           and {pathlib.Path(n).suffix.lower() for n in names}=={".xlsx",".md",".json"}):
         env["PLE_TABLE_GROUPS"]=totals
+        # Only a standalone final instruction can request a short literal acknowledgement.
+        ack = delivery_plan.literal_ack(session.instruction)
+        if ack and not session.mcp_servers:
+          env["PLE_FINAL_WORD"]=ack
         advice = (
             " When the task requests one numeric threshold, grouped sums, a count and a total, use grouped_report."
             " This tool reads all source records, computes each group, fills the provided template,"

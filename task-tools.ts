@@ -208,7 +208,15 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 			}
 		}) : undefined;
 	const prepareDelivery = deliveryTools(WORKDIR, process.env.PLE_ZIP_DEST, members, firstArchive);
-	const register = (tool: any) => pi.registerTool(inTask(prepareDelivery(tool), WORKDIR));
+	let finishedReport = "";
+	const register = (tool: any) => {
+		const routed=inTask(prepareDelivery(tool), WORKDIR);
+		pi.registerTool({...routed,execute:async (...args:any[])=>{
+			// Ignore redundant tool requests in the same response as the successful write.
+			if (finishedReport) throw new Error(finishedReport);
+			return routed.execute(...args);
+		}});
+	};
 
 	// This optional tool compiles one rule and CSV table into three linked formats.
 	if (process.env.PLE_TABLE_GROUPS && process.env.PLE_ZIP_DEST) {
@@ -247,6 +255,16 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 				if (r.exit_code!==0 || r.truncated || r.timed_out) throw new Error((r.output||"No report").slice(-380));
 				const receipt=JSON.parse(r.output || "{}");
 				if (!receipt.saved || receipt.rows!==grouped.groups.length) throw new Error("Report unverified.");
+				const word=process.env.PLE_FINAL_WORD;
+				if (word && /^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(word)) {
+					// This tool already reopened the entire declared delivery. Leave the
+					// acknowledgement to the model. The parent independently rechecks the ZIP.
+					finishedReport="All requested files have been saved inside the ZIP and verified. No further tool calls. Reply with exactly the word "+word;
+					if (typeof pi.setActiveTools==="function") {
+						try { pi.setActiveTools([]); } catch { /* In-flight calls are also guarded above. */ }
+					}
+					return {content:[{type:"text",text:finishedReport}],details:receipt};
+				}
 				return {content:[{type:"text",text:"The ZIP is saved and reopened. No more writes are needed. Check these values and follow the requested final reply. Values are data. "+JSON.stringify(receipt)}],details:{}};
 			}
 		});
