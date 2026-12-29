@@ -39,6 +39,20 @@ class TableTest(unittest.TestCase):
         (self.root/"more.txt").write_text("Clause 32. CLEAR at 2, REFER otherwise.")
         with self.assertRaises(ValueError):
             self.resolve()
+    def test_protect_group_key_and_resolve_unique_label(self):
+        (self.root/"rules.md").write_text("Clause 32. Class is CLEAR below 2, REFER otherwise.")
+        self.params.update(label_column="tag",total_field="cost")
+        spec=self.resolve()
+        self.assertEqual(spec["rows"][0],["First",-4,"01","CLEAR"])
+        self.assertEqual(spec["totals"],{"cost":2,"count":3})
+    def test_no_guess_on_ambiguous_header(self):
+        self.params.update(label_column="cycle",total_field="cost")
+        with self.assertRaisesRegex(ValueError,"grouping key"):
+            self.resolve()
+        (self.root/"rules.md").write_text("Clause 32. Class is CLEAR below 2, REFER otherwise.")
+        self.params.update(total_field="sum")
+        with self.assertRaisesRegex(ValueError,"grouping key"):
+            self.resolve()
     def test_changed_source(self):
         self.data.write_text(self.data.read_text().replace("-9","8"))
         with self.assertRaises(ValueError):

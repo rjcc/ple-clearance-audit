@@ -1,7 +1,7 @@
-name: Verify three grouped reports created by Pi from source data
+name: Repeat the same three live reports with protected identifier columns
 on:
   push:
-    branches: [source-backed-reports-test]
+    branches: [protect-report-identifiers-test]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 37
     env:
-      REV: 47b08ae742ff1537dd94c60e2548c406e35bd2cd
+      REV: bb95eb0a5a9935ee9d9d9c85692d23f93eaa56d9
       VARIANT: ${{ matrix.mode }}
       MODEL: Qwen3-4B
     steps:
