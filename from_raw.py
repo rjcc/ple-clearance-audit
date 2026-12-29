@@ -67,6 +67,9 @@ class DeliveryTrial(check.Checker):
                 return rc, output.strip()
 
             assert (await python(SEED))[0] == 0
+            # Explicit time budget for the synthetic experiment only.
+            relay.agent_timeout_sec = 1500
+            print("Independent synthetic budget (seconds):",relay.agent_timeout_sec)
             start = time.monotonic()
             result = await relay.run(ws, PROMPT)
             rc, verdict = await python(VERIFY)
@@ -89,7 +92,9 @@ if (p/'totals.xlsx').is_file():
                 duration_s=round(time.monotonic()-start, 1), revision=os.environ["REV"])))
             print("Verifier details:",repr(verdict[:260]))
             print("Verifier exit:", rc, "Model final message:",repr(result.final_message[:340]))
-            print("Tool names:", [str(t.get("function_name")) for s in result.steps if isinstance(s,dict) for t in s.get("tool_calls",[])])
+            import re
+            print("Tool names:",re.findall(r"pi: ([a-zA-Z0-9_]+) [{]",str(result.log))[:60])
+            print("Tokens:",result.usage)
             self.success = result.status=="completed" and package_ok and exact
 
 

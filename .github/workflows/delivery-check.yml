@@ -1,7 +1,7 @@
-name: Check automatic ZIP on the last write and verify the exact reply independently
+name: Synthetic workbook trial with 25 minutes for each version
 on:
   push:
-    branches: [first-archive-check]
+    branches: [extended-template-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -10,11 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [kit, template]
+        mode: [staging, automatic]
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 34
     env:
-      REV: ca5b4632cdc026678e8bff9385d63ed60029fc6c
+      REV: ${{ matrix.mode == 'staging' && '063c12f4c4b5530d65324afb6a0e7e3ca841c2ea' || 'ca5b4632cdc026678e8bff9385d63ed60029fc6c' }}
       MODEL: Qwen3-4B
     steps:
       - name: Pin the input code and kit utilities
@@ -26,6 +26,7 @@ jobs:
           python3 -m pip install --user uv
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Check the argument handling and the archived bytes
+        if: matrix.mode == 'automatic'
         run: |
           mkdir test
           git -C source archive "$REV" | tar -xf - -C test
@@ -36,20 +37,6 @@ jobs:
           uv pip install -r requirements.txt openpyxl==3.1.5
           for t in test-*.mjs; do node "$t"; done
           python -B -m unittest -v test_package_guard test_reply test_quality test_workbook test_delivery_paths test_delivery_plan
-      - name: Test the pinned Pi revision under the official smoke, MCP and cancellation checks
-        if: matrix.mode == 'kit'
-        run: |
-          mkdir original
-          git -C source archive "$REV" | tar -xf - -C original
-          (cd ple && uv run python -m kit validate ../original)
-          bash source/live.sh
-          python3 - <<'PY'
-          import json
-          stages={s["name"]:s["status"] for s in json.load(open("out/check.json"))["stages"]}
-          for key in ("files","build","model","listen","smoke","mcp","cancel"):
-              assert stages.get(key)=="pass", stages
-          print("All seven live local stages passed. This is not a sponsored model readiness test.")
-          PY
       - name: Run independent Excel template and JSON delivery experiment
         if: matrix.mode != 'kit'
         run: |
