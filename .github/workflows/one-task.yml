@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 345
     runs-on: ubuntu-24.04
     env:
-      REV: 2b2942185662b557e4888191f5ea579c6ca3e64b
+      REV: 063c12f4c4b5530d65324afb6a0e7e3ca841c2ea
       MODEL: Qwen3-4B
     steps:
       - name: Prepare pinned harness, kit and Harbor
@@ -23,6 +23,10 @@ jobs:
           git -C source cat-file -e "$REV^{commit}"
           git clone -q https://github.com/google-research/ple.git ple
           git -C ple checkout --detach 40357c967e22240509792623c54ffd4a61e044d3
+          mkdir staging-check
+          git -C source archive "$REV" -- stage.mjs task-tools.ts harness.py | tar -xf - -C staging-check
+          cp source/test-stage.mjs staging-check/
+          (cd staging-check && node --test test-stage.mjs && python3 -m py_compile harness.py)
           python3 -m pip install --user uv
           export PATH="$HOME/.local/bin:$PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
