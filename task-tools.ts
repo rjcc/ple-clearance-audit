@@ -26,6 +26,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import {readFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
+import {columnTool} from './csv-column.mjs';
 import {deliveryTools} from './stage.mjs';
 import {bookTool, textWrites} from './workbook-tool.mjs';
 import {zipTool} from './package-zip.mjs';
@@ -186,6 +187,12 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 
 	// Experimental exact decimal arithmetic with a receipt. No relay access.
 	register(receiptTool);
+	if (process.env.PLE_CSV_TOOL === "yes") {
+		register(columnTool((command: string) => {
+			const limit = commandWindow(20, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+			return relay("exec", { command, timeout_sec: limit });
+		}, WORKDIR));
+	}
 	if (process.env.PLE_BOOK_TOOL === "yes") {
 		const code = readFileSync(path.join(process.env.PLE_PACKER_DIR!, "workbook.py"), "utf8");
 		register(bookTool((command: string) => {

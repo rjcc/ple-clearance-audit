@@ -366,6 +366,13 @@ async def solve(session: taskbridge.Session) -> str:
             " Never write text to a binary file. Excel files must be real workbooks."
             " Use Python in the task container for layouts the workbook tool cannot handle."
         )
+      if re.search(r"(?i)\.csv\b", session.instruction):
+        env["PLE_CSV_TOOL"] = "yes"
+        advice += (
+            " For a full numeric CSV column use sum_column on the source file instead of"
+            " retyping values. Carry its signed sum and row count into each requested format."
+            " Write numbers as numbers when the output requires numeric cells or JSON values."
+        )
       env["PLE_PACKER_DIR"] = str(HERE)
       env['PLE_ZIP_TOOL'] = 'yes' if advice else 'no'
       argv = [
