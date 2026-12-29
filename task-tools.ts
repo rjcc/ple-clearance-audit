@@ -25,6 +25,8 @@ import {
   createWriteToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
+import {zipTool} from './package-zip.mjs';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -175,6 +177,13 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 
 	// Experimental exact decimal arithmetic with a receipt. No relay access.
 	register(receiptTool);
+	if (process.env.PLE_ZIP_TOOL === "yes") {
+		const packer = readFileSync(path.join(process.env.PLE_PACKER_DIR!, "package_guard.py"), "utf8");
+		register(zipTool((command: string) => {
+			const limit = commandWindow(120, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+			return relay("exec", { command, timeout_sec: limit });
+		}, packer, WORKDIR));
+	}
 
 	register(
 		createReadToolDefinition(WORKDIR, {

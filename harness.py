@@ -284,39 +284,18 @@ class Run:
       await self.on_event(event)
 
 
-async def package_guidance(session: taskbridge.Session) -> str:
-  """Offer a verified atomic packer for ZIP briefs, never create an answer."""
-  brief = session.instruction
+def archive_guidance(brief: str) -> str:
+  """Ask Pi for an early deliverable only when the brief mentions a ZIP."""
   if not re.search(r"(?i)\.zip\b", brief):
     return ""
-  advice = (
-      " When a ZIP is required, inventory the exact filenames and schemas first."
-      " Build an end-to-end, evidence-backed version before optimization sweeps."
-      " Keep calculations and file generation in one reproducible script."
-      " Cross-check shared IDs, counts and figures across files. Do not use"
-      " blanks, guesses or filler to meet a deadline. Reopen the archive at"
-      " the required path. Preserve a working version if an update fails."
-  )
-  left = session.time_left()
-  if left is not None and left < 180:
-    return advice
-  # Use a unique path outside project and deliverable directories.
-  path = "/tmp/pack_" + os.urandom(8).hex() + ".py"
-  try:
-    data = (HERE / "package_guard.py").read_bytes()
-    size = await asyncio.wait_for(session.write_file(path, data), timeout=5)
-    if size != len(data):
-      return advice
-    if await asyncio.wait_for(session.read_file(path), timeout=5) != data:
-      return advice
-  except (OSError, asyncio.TimeoutError, taskbridge.TaskError):
-    return advice
-  return advice + (
-      " For a flat ZIP you may use python3 " + path +
-      " STAGING_DIR OUTPUT.zip NAME [NAME ...] with every required root filename."
-      " It only packages files you create. It checks basic structure and reads"
-      " the new ZIP back before replacing the old one. Verify the contents"
-      " against the brief yourself. Use a separate method for nested archives."
+  return (
+      " For a flat ZIP delivery, use package_zip with the source directory,"
+      " destination ZIP and exact list of requested names. This tool builds"
+      " and reads back the ZIP in one call. Use the files as supplied if"
+      " already staged. Otherwise inventory schemas, create every required"
+      " file from evidence and package a first complete version before"
+      " optimization. Check shared identifiers, units, and totals yourself."
+      " Never substitute filler. Use bash for archives with subfolders."
   )
 
 
@@ -360,6 +339,9 @@ async def solve(session: taskbridge.Session) -> str:
       name, model = await asyncio.to_thread(
           configure, agent_dir, relay, session, env
       )
+      advice = archive_guidance(session.instruction)
+      env["PLE_PACKER_DIR"] = str(HERE)
+      env['PLE_ZIP_TOOL'] = 'yes' if advice else 'no'
       argv = [
           PI,
           "--print",
@@ -379,7 +361,7 @@ async def solve(session: taskbridge.Session) -> str:
           "--thinking",
           THINKING,
           "--append-system-prompt",
-          task_guidance(session) + await package_guidance(session),
+          task_guidance(session) + advice,
       ]
       run = Run(session, model)
       # Share the process's useful window, excluding taskbridge's shutdown reserve.
