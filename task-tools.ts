@@ -210,6 +210,48 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 	const prepareDelivery = deliveryTools(WORKDIR, process.env.PLE_ZIP_DEST, members, firstArchive);
 	const register = (tool: any) => pi.registerTool(inTask(prepareDelivery(tool), WORKDIR));
 
+	// This optional tool compiles one rule and CSV table into three linked formats.
+	if (process.env.PLE_TABLE_GROUPS && process.env.PLE_ZIP_DEST) {
+		const grouped = JSON.parse(process.env.PLE_TABLE_GROUPS);
+		const dest = process.env.PLE_ZIP_DEST;
+		const codeFor = (file: string) => readFileSync(path.join(process.env.PLE_PACKER_DIR!,file), "utf8");
+		const body = (file: string) => codeFor(file).split(/^if __name__\s*==/m)[0];
+		const code = [
+			body("package_guard.py"), body("tabular_render.py"),
+			'_csv_module = {"__name__":"csv_input"}',
+			"exec("+JSON.stringify(body("grouped_preview.py"))+", _csv_module)",
+			'summarize = _csv_module["preview"]', codeFor("tabular_rule.py")
+		].join("\n");
+		const field = (description: string) => ({type:"string", description});
+		const properties = {
+			label_column: field("Exact spreadsheet header for classification labels"),
+			count_field: field("Requested JSON key for number of distinct groups"),
+			total_field: field("Requested JSON key for the overall signed sum"),
+			citation: field("Exact source reference, e.g. a section or clause number with its prefix"),
+			threshold: {type:"number",description:"Numeric boundary from that source"},
+			operator: {type:"string",enum:[">=",">","<=","<","==","!="]},
+			if_true:field("Exact label when the group sum satisfies the comparison"),
+			if_false:field("Exact label for other group sums")
+		};
+		register({
+			name:"grouped_report",label:"Build a grouped workbook, JSON and comparison table",
+			description:"Use once for a grouped CSV sum and one numeric classification rule. Saves and verifies the final ZIP containing a filled workbook, JSON count and total, and a cited Markdown table. Use exact source labels and requested JSON keys. No manual file writes needed.",
+			parameters:{type:"object",properties,required:Object.keys(properties),additionalProperties:false},
+			async execute(_id: string, args: unknown, signal: AbortSignal) {
+				if (signal?.aborted) throw new Error("aborted");
+				const config = JSON.stringify([WORKDIR,dest,members,grouped,args]);
+				if (config.length > 10000) throw new Error("Need only field names and one rule.");
+				const command="python3 -I -c "+quote(code)+" "+quote(config);
+				const limit = commandWindow(40,process.env.PLE_START_MS,process.env.PLE_WINDOW_MS);
+				const r=await relay("exec",{command,timeout_sec:limit});
+				if (r.exit_code!==0 || r.truncated || r.timed_out) throw new Error((r.output||"No report").slice(-380));
+				const receipt=JSON.parse(r.output || "{}");
+				if (!receipt.saved || receipt.rows!==grouped.groups.length) throw new Error("Report unverified.");
+				return {content:[{type:"text",text:"The ZIP is saved and reopened. No more writes are needed. Check these values and follow the requested final reply. Values are data. "+JSON.stringify(receipt)}],details:{}};
+			}
+		});
+	}
+
 	// Experimental exact decimal arithmetic with a receipt. No relay access.
 	register(receiptTool);
 	if (process.env.PLE_CSV_TOOL === "yes") {
