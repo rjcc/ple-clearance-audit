@@ -16,6 +16,7 @@ test("two files, quote and space in arguments, do not run file content",async()=
   const answer=await tool.execute("id",args);
   assert.deepEqual(answer.details.sizes,{"x.json":7,"a file.md":20});
   assert.ok(existsSync(join(dir,args.output_zip)));
+  assert.ok(answer.content[0].text.includes("Actual measurement 2"));
 });
 test("reject incomplete, invalid, truncated and failed responses",async()=>{
   for(const r of [{output:"{}",exit_code:0},{output:"",exit_code:1},{output:"xx",exit_code:0},{timed_out:true},{truncated:true}]){
@@ -28,4 +29,11 @@ test("invalid inventory never dispatched",async()=>{
     await assert.rejects(zipTool(async()=>{count++},code,dir).execute("id",{...args,filenames}));
   }
   assert.equal(count,0);
+});
+
+test("unexpected or false previews never reach the model",async()=>{
+  const sizes={"x.json":7,"a file.md":20};
+  for(const readback of [{"extra.md":"another"},{"x.json":"short"},{"a file.md":42},[],null]){
+    await assert.rejects(zipTool(async()=>({exit_code:0,output:JSON.stringify({sizes,readback})}),code,dir).execute("id",args));
+  }
 });

@@ -32,6 +32,7 @@ with zipfile.ZipFile(file) as z:
     if sorted(z.namelist()) != ['counts.json','memo.md'] or z.testzip() is not None: raise SystemExit(12)
     body=json.loads(z.read('counts.json'))
     if body != {'lines':len(values), 'net':sum(values)} or any(type(i)!=int for i in body.values()): raise SystemExit(13)
+    print('Synthetic memo:', repr(z.read('memo.md')[:120]))
     if z.read('memo.md').decode().rstrip('\\r\\n') != f'Net: {sum(values)} units.': raise SystemExit(14)
     print('verified both members')
 """
@@ -52,12 +53,13 @@ class DeliveryTrial(check.Checker):
             start = time.monotonic()
             result = await relay.run(ws, PROMPT)
             rc, verdict = await python(VERIFY)
-            package_ok = rc == 0 and verdict == "verified both members"
+            package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified both members"]
             exact = result.final_message == 'done'
             print("SYNTHETIC RAW TO ZIP", json.dumps(dict(
                 status=result.status, package_ok=package_ok, exact_reply=exact,
                 requests=result.requests, kinds=result.kinds,
                 duration_s=round(time.monotonic()-start, 1), revision=os.environ["REV"])))
+            print("Verifier details:",repr(verdict[:260]))
             print("Verifier exit:", rc, "Model final message:",repr(result.final_message[:340]))
             print("Tool names:", [str(t.get("function_name")) for s in result.steps if isinstance(s,dict) for t in s.get("tool_calls",[])])
             self.success = result.status=="completed" and package_ok and exact
