@@ -13,27 +13,44 @@ import time
 sys.path.insert(0, str(Path.cwd()))
 from kit import check
 
-PROMPT = """Read /app/staged/movements.csv. Sum every signed units value, including returns. Create two files from scratch in /app/staged. Save counts.json with only two integer values in this format: {"lines": NUMBER_OF_DATA_ROWS, "net": SIGNED_SUM} and memo.md with the single line Net: N units. Replace N with the signed sum. Package just these two files at the root of /app/out/packet.zip with package_zip and verify them. Never include the input table or notes. Reply only with the word done."""
+# Only this synthetic task image adds openpyxl. No competition image or grader is altered.
+check.TASK_IMAGE = 'local-template-check:1'
+PROMPT = """You are working in `/app/north`. Write the final deliverable to `/app/north/out/packet.zip`.
+Read the input movements.csv. Sum every signed units value, including returns.
+Use the supplied owner.xlsx template and preserve both sheets. In the active sheet put the text "Net" in A2 and the numeric sum in B2. Preserve the other cells. Save it as totals.xlsx in out. Write a JSON summary with only the integer fields lines (number of data rows) and net (the signed sum).
+Put exactly these two files at the archive root:
+1. **`totals.xlsx`** completed owner template
+2. **`counts.json`** summary
+Verify the archive. Reply with exactly the word done."""
 SEED = """from pathlib import Path
-p=Path('/app/staged')
+from openpyxl import Workbook
+p=Path('/app/north')
 p.mkdir()
 (p / 'movements.csv').write_text('bin,units\\nA,17\\nB,-4\\nC,6\\n')
-(p / 'notes.tmp').write_text('old draft')
-Path('/app/out').mkdir()
+(p / 'out').mkdir()
+w=Workbook()
+w.active.title='Inventory'
+w.active.append(['Line', 'Units', 'Check'])
+w.active['C2']='=2*B2'
+w.create_sheet('Source')['A1']='Retain this sheet.'
+w.save(p/'owner.xlsx')
 """
-VERIFY = """import zipfile,json,csv
+VERIFY = """import zipfile,json,csv,io
 from pathlib import Path
-file=Path('/app/out/packet.zip')
+from openpyxl import load_workbook
+p=Path('/app/north')
+file=p/'out/packet.zip'
 if not file.is_file(): raise SystemExit(10)
-with Path('/app/staged/movements.csv').open() as f:
+with (p/'movements.csv').open() as f:
     values=[int(row['units']) for row in csv.DictReader(f)]
-if values != [17,-4,6]: raise SystemExit(11)
+if values != [17,-4,6] or load_workbook(p/'owner.xlsx').active['B2'].value is not None: raise SystemExit(11)
 with zipfile.ZipFile(file) as z:
-    if sorted(z.namelist()) != ['counts.json','memo.md'] or z.testzip() is not None: raise SystemExit(12)
+    if sorted(z.namelist()) != ['counts.json','totals.xlsx'] or z.testzip() is not None: raise SystemExit(12)
     body=json.loads(z.read('counts.json'))
     if body != {'lines':len(values), 'net':sum(values)} or any(type(i)!=int for i in body.values()): raise SystemExit(13)
-    print('Synthetic memo:', repr(z.read('memo.md')[:120]))
-    if z.read('memo.md').decode().rstrip('\\r\\n') != f'Net: {sum(values)} units.': raise SystemExit(14)
+    w=load_workbook(io.BytesIO(z.read('totals.xlsx')))
+    if w.sheetnames!=['Inventory','Source'] or w['Source']['A1'].value!='Retain this sheet.': raise SystemExit(14)
+    if [w.active[a].value for a in ['A2','B2','C2']]!=['Net',sum(values),'=2*B2']: raise SystemExit(15)
     print('verified both members')
 """
 
@@ -55,7 +72,7 @@ class DeliveryTrial(check.Checker):
             rc, verdict = await python(VERIFY)
             package_ok = rc == 0 and verdict.splitlines()[-1:] == ["verified both members"]
             exact = result.final_message == 'done'
-            print("SYNTHETIC RAW TO ZIP", json.dumps(dict(
+            print("SYNTHETIC TEMPLATE TO ZIP", json.dumps(dict(
                 status=result.status, package_ok=package_ok, exact_reply=exact,
                 requests=result.requests, kinds=result.kinds,
                 duration_s=round(time.monotonic()-start, 1), revision=os.environ["REV"])))
