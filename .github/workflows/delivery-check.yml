@@ -1,7 +1,7 @@
-name: Retest active worksheets, ZIP readback, MCP and cancellation
+name: Test delivery staging on templates and local kit
 on:
   push:
-    branches: [active-sheet-check]
+    branches: [staging-check]
     paths: ['.github/workflows/delivery-check.yml', 'from_raw.py']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     env:
-      REV: 2b2942185662b557e4888191f5ea579c6ca3e64b
+      REV: 063c12f4c4b5530d65324afb6a0e7e3ca841c2ea
       MODEL: Qwen3-4B
     steps:
       - name: Pin the input code and kit utilities
