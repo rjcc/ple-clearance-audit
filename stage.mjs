@@ -2,9 +2,10 @@
 import {posix as path} from "node:path";
 
 // Only new inventories declared unambiguously in a single archive brief are eligible.
-export function deliveryTools(cwd, target, names) {
+export function deliveryTools(cwd, target, names, firstArchive) {
   if (!target || !names.length) return tool => tool;
   const folder=path.dirname(target), known=new Set(names), written=new Set();
+  let launched = false;
   const status=()=>names.filter(n=>!written.has(n));
   function alias(p) {
     if (typeof p!=="string") return p;
@@ -36,6 +37,17 @@ export function deliveryTools(cwd, target, names) {
       if (!saved || path.dirname(saved)!==folder || !known.has(path.basename(saved))) return res;
       written.add(path.basename(saved));
       const left=status();
+      if (!left.length && firstArchive && !launched && !rest[0]?.aborted) {
+        // Attempt once on the final write. The packer uses an exclusive link and
+        // never overwrites a prior ZIP. Revisions require an explicit repack.
+        launched=true;
+        try {
+          const receipt=await firstArchive.execute(id,{source_dir:folder,output_zip:target,filenames:names},rest[0]);
+          return {...res,content:[...res.content,{type:"text",text:"All requested files were staged. A first ZIP was saved and reopened. Confirm its contents against the brief. If you edit any member, run package_zip again."},...receipt.content]};
+        } catch(error) {
+          return {...res,content:[...res.content,{type:"text",text:"File saved. Automatic ZIP creation was not confirmed. Inspect the archive, resolve any errors, then use package_zip explicitly. "+String(error.message||error).slice(-350)}]};
+        }
+      }
       const next=left.length
         ? "Continue to the next required file. These are not yet confirmed by the write tools: "+JSON.stringify(left)
         : "All named files have write receipts. Call package_zip now with source_dir="+folder+" output_zip="+target+" filenames="+JSON.stringify(names);

@@ -405,10 +405,10 @@ async def solve(session: taskbridge.Session) -> str:
           stop_before_sec=STOP_BEFORE_SEC,
           log_prefix="pi: ",
       )
-      if run.replies and dest and names and done.code == 0:
+      if run.replies and dest and names:
         try:
           if await delivery_plan.rescue(session, dest, names):
-            await session.log("Bundled the newly staged files after a clean exit. Structure verified only.")
+            await session.log("Bundled all newly staged files during shutdown. Structure verified only.")
         except (taskbridge.TaskError, OSError, ValueError):
           await session.log("No fallback archive created.")
   if not run.replies:

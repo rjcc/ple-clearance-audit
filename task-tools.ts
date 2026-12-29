@@ -175,7 +175,13 @@ export default function registerTaskTools(pi: ExtensionAPI) {
 	// No separate access check: readOp and writeOp report a missing or unwritable file, one round trip fewer.
 	const access = async () => {};
 	// tslint:disable-next-line:no-any
-	const prepareDelivery = deliveryTools(WORKDIR, process.env.PLE_ZIP_DEST, JSON.parse(process.env.PLE_ARCHIVE_MEMBERS || "[]"));
+	const members = JSON.parse(process.env.PLE_ARCHIVE_MEMBERS || "[]");
+	const firstArchive = process.env.PLE_ZIP_DEST && members.length ? zipTool((command: string) => {
+		const limit = commandWindow(45, process.env.PLE_START_MS, process.env.PLE_WINDOW_MS);
+		return relay("exec", {command, timeout_sec: limit});
+	}, readFileSync(path.join(process.env.PLE_PACKER_DIR!, "package_guard.py"), "utf8"),
+		WORKDIR, process.env.PLE_ZIP_DEST, true) : undefined;
+	const prepareDelivery = deliveryTools(WORKDIR, process.env.PLE_ZIP_DEST, members, firstArchive);
 	const register = (tool: any) => pi.registerTool(inTask(prepareDelivery(tool), WORKDIR));
 
 	// Experimental exact decimal arithmetic with a receipt. No relay access.

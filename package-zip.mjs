@@ -7,7 +7,7 @@ function quote(text) {
 }
 
 import {posix} from "node:path";
-export function zipTool(run, source, cwd, requiredPath = "") {
+export function zipTool(run, source, cwd, requiredPath = "", exclusive = false) {
   return {
     name: "package_zip", label: "Package and verify ZIP",
     description: "Create a ZIP from existing files in one directory and verify all bytes by reopening it. Supply the directory, full output ZIP path, and exact filenames without paths. Do not include extra files.",
@@ -28,7 +28,7 @@ export function zipTool(run, source, cwd, requiredPath = "") {
         throw new Error("The requested final archive must be written to " + requiredPath);
       }
       const args = [source_dir, output_zip, ...filenames].map(quote).join(" ");
-      const command = "cd "+quote(cwd)+" || exit 1\npython3 -I -c "+quote(source)+" --receipt -- "+args;
+      const command = "cd "+quote(cwd)+" || exit 1\npython3 -I -c "+quote(source)+(exclusive ? " --exclusive" : "")+" --receipt -- "+args;
       const result = await run(command);
       if (result.timed_out || result.truncated || result.exit_code !== 0) {
         throw new Error("ZIP not verified. " + (result.output||"").slice(-600));
